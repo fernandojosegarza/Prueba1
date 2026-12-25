@@ -13,9 +13,9 @@ function vistaHoy(fecha) {
     return `<section class="stackv"><div class="row">${avatar(e)}<div class="grow"><h2>${esc(e.name)}</h2><p class="sm dim">${done} de ${ts.length} terminadas${sk ? `, ${sk} no se ${sk > 1 ? 'pudieron' : 'pudo'}` : ''}</p></div><b style="font-size:24px">${Math.round(done / ts.length * 100)}%</b></div>
       <div class="bar"><i class="d" style="width:${done / ts.length * 100}%"></i><i class="k" style="width:${sk / ts.length * 100}%"></i></div>${gantt(ts, e)}
       ${over ? `<p class="note" style="margin:0">${over} ${over > 1 ? 'actividades no caben' : 'actividad no cabe'} en su horario. ${over > 1 ? 'Aparecen' : 'Aparece'} como extra.</p>` : ''}
-      <div class="tl">${list.map(x => jobCard(x, o)).join('')}</div></section>`;
+      <div class="tl">${conPausas(list, e, o)}</div></section>`;
   }).join('');
-  shell(esc(rel(d.date)), `<div class="key"><span><i style="background:var(--ropa)"></i>Trabajo</span><span><i style="background:repeating-linear-gradient(135deg,var(--ropa) 0 3px,transparent 3px 6px);border:1px solid var(--ropa)"></i>Máquina en espera</span><span><i style="background:var(--line)"></i>Comida</span></div><div class="${d.team.length > 1 ? 'g2 ' : ''}stackv" style="gap:28px">${cards}</div><button class="btn main full" data-a="new-once">${icon('plus')}Agregar algo este día</button>`,
+  shell(esc(rel(d.date)), `<div class="key"><span><i style="background:var(--ropa)"></i>Trabajo</span><span><i style="background:repeating-linear-gradient(135deg,var(--ropa) 0 3px,transparent 3px 6px);border:1px solid var(--ropa)"></i>Máquina en espera</span><span><i style="background:var(--line)"></i>Comida y descansos</span></div><div class="${d.team.length > 1 ? 'g2 ' : ''}stackv" style="gap:28px">${cards}</div><button class="btn main full" data-a="new-once">${icon('plus')}Agregar algo este día</button>`,
     `<nav class="days" aria-label="Días">${Array.from({ length: 11 }, (_, i) => shift(d.today, i - 3)).map(x => dayBtn(x, x === d.date)).join('')}</nav>`);
 }
 

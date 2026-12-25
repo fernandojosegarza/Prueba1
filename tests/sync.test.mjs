@@ -61,3 +61,12 @@ test('las empleadas no descargan el avance de otras', async () => {
   const gh = github(), { l, r, L, R } = await casa(gh); r.marcar(simple(r, R.id)[0].id, 0, 'done', { realMin: 5 }); await r.sincronizar(); await l.sincronizar(); assert.ok(!Object.keys(l.D.avance).some(k => k.includes(R.id)));
 });
 test('el ejemplo carga con tareas hechas', () => { const t = telefono(); t.cargarEjemplo(); assert.ok(t.reporte(t.addDays(t.hoyLocal(), -6), t.hoyLocal()).total.done > 20); });
+test('pasar el perfil: tareas a la nueva, historial a la anterior', async () => {
+  const gh = github(), { a, l, L } = await casa(gh), x = simple(l, L.id)[0]; l.marcar(x.id, 0, 'done', { realMin: 5 }); await l.sincronizar(); await a.sincronizar();
+  const antes = a.actividades().filter(z => z.employeeId === L.id).length, id = a.pasarPerfil(L.id, { nombre: 'Carmen' }); await a.sincronizar();
+  assert.equal(a.actividades().filter(z => z.employeeId === id).length, antes); assert.equal(a.actividades().filter(z => z.employeeId === L.id).length, 0);
+  assert.equal(a.tareas(a.hoyLocal()).find(z => z.id === x.id).employeeId, L.id, 'lo hecho sigue siendo de Lupita');
+  assert.ok(a.tareas(a.hoyLocal()).some(z => z.employeeId === id)); assert.ok(!a.tareas(a.addDays(a.hoyLocal(), 1)).some(z => z.employeeId === L.id));
+  const c = telefono(gh.fetch), i = c.leerInvitacion(a.invitacion({ id, rol: 'empleada' })); c.D.enlace = i.enlace; c.D.yo = i.yo; await c.sincronizar(); assert.ok(simple(c, id).length);
+  await l.sincronizar(); assert.equal(l.D.casa.team[L.id].baja, a.hoyLocal());
+});

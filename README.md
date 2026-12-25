@@ -6,6 +6,8 @@ App web instalable (PWA) para organizar las tareas de la casa.
 
 - **Administrador:** cuestionario, plan recomendado, calendario, tareas hechas, reportes y equipo.
 - **Empleada:** ve sus tareas 3 días antes y 3 después, marca lo terminado, cuánto tardó y por qué algo no se pudo.
+- **Descansos:** la comida y un descanso continuo antes y otro después quedan libres, y se calcula el trabajo efectivo.
+- **Perfiles:** el horario y las tareas de una persona se pueden pasar a otra; el historial se conserva.
 - **Tiempos de espera:** mientras la lavadora trabaja se programan otras tareas y luego el regreso por la ropa.
 
 HTML, CSS y JavaScript planos: sin dependencias, compilación ni servidor.

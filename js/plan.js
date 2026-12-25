@@ -65,7 +65,7 @@ function schedule(tasks, team, notBefore = 0) {
   const spans = t => t.steps.filter(s => s.start != null);
   for (const e of team) {
     busy[e.id] = [];
-    if (e.lunchMin) busy[e.id].push({ start: toMin(e.lunchStart), end: toMin(e.lunchStart) + e.lunchMin });
+    busy[e.id].push(...pausas(e).map(p => ({ start: p.start, end: p.end })));
   }
   for (const t of tasks) if (t.keep && busy[t.employeeId]) {
     for (const s of spans(t)) if (s.type === 'active') busy[t.employeeId].push(s);

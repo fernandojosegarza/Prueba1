@@ -16,7 +16,7 @@ function gantt(tasks, e) {
   const all = tasks.flatMap(t => t.steps.filter(s => s.start != null).map(s => ({ t, s })));
   const a = toMin(e.start), b = Math.max(toMin(e.end), ...all.map(x => x.s.end)), pc = m => (m - a) / (b - a) * 100;
   const marks = []; for (let h = Math.ceil(a / 120) * 120; h <= b; h += 120) if (pc(h) > 3 && pc(h) < 97) marks.push(h);
-  return `<div class="gantt" role="img" aria-label="Horario de ${esc(e.name)}: arriba el trabajo, abajo las máquinas en espera">${e.lunchMin ? `<i class="l" style="left:${pc(toMin(e.lunchStart))}%;width:${e.lunchMin / (b - a) * 100}%"></i>` : ''}${all.map(({ t, s }) => `<i class="${s.type === 'wait' ? 'w' : 'a'} a-${t.area} ${s.status === 'skipped' ? 'sk' : ''}" style="left:${pc(s.start)}%;width:calc(${(s.end - s.start) / (b - a) * 100}% - 1px)"></i>`).join('')}${marks.map(h => `<span style="left:${pc(h)}%">${h / 60 % 12 || 12} ${h < 720 ? 'am' : 'pm'}</span>`).join('')}</div>`;
+  return `<div class="gantt" role="img" aria-label="Horario de ${esc(e.name)}: arriba el trabajo, abajo las máquinas en espera">${pausas(e).map(p => `<i class="${p.tipo === 'comida' ? 'l' : 'r'}" style="left:${pc(p.start)}%;width:${(p.end - p.start) / (b - a) * 100}%"></i>`).join('')}${all.map(({ t, s }) => `<i class="${s.type === 'wait' ? 'w' : 'a'} a-${t.area} ${s.status === 'skipped' ? 'sk' : ''}" style="left:${pc(s.start)}%;width:calc(${(s.end - s.start) / (b - a) * 100}% - 1px)"></i>`).join('')}${marks.map(h => `<span style="left:${pc(h)}%">${h / 60 % 12 || 12} ${h < 720 ? 'am' : 'pm'}</span>`).join('')}</div>`;
 }
 function waitLine(x, isToday) {
   const { s, next, after } = x;
@@ -43,3 +43,6 @@ function jobCard(x, o) {
 }
 const dayBtn = (date, on, dot = '') => `<button data-a="ir" data-v="hoy/${date}" aria-pressed="${on}">${date === hoyLocal() ? 'Hoy' : DAY_NAMES[dd(date).getDay()]}<b>${+date.slice(8)}</b><i class="${dot}"></i></button>`;
 
+// Tarjetas del día con la comida y los descansos en su lugar.
+const pausaCard = (p, ya) => `<div class="item"><div class="t"><b>${clock(p.start)}</b>${p.start < 720 ? 'am' : 'pm'}</div><div class="pausa ${ya ? 'ya' : ''}">${icon(p.tipo === 'comida' ? 'pot' : 'sun', 22)}<span>${p.name}, ${dur(p.end - p.start)}. Hasta las ${ampm(p.end)}</span></div></div>`;
+const conPausas = (list, e, o) => [...list.map(x => ({ s: x.s.start ?? 9999, h: jobCard(x, o) })), ...(list.length ? pausas(e).map(p => ({ s: p.start - .5, h: pausaCard(p) })) : [])].sort((a, b) => a.s - b.s).map(x => x.h).join('');

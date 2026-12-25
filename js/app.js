@@ -1,5 +1,5 @@
 // Núcleo: rutas con #, eventos, actualización periódica y arranque.
-const VERSION = '3.0.0';
+const VERSION = '3.1.0';
 const S = { tab: 'hoy', date: '', days: 7 }; // estado de pantalla
 let W = null;   // cuestionario en curso
 let F = null;   // formulario del panel inferior
@@ -11,7 +11,11 @@ function render() {
   if (r === 'entrar') { try { return aceptarInvitacion(location.hash); } catch (e) { return D.yo ? (toast(e.message), location.replace('#/hoy')) : vistaInicio(e.message); } }
   if (!D.yo) return vistaInicio();
   if (r === 'ajustes') return vistaAjustes();
-  if (D.yo.rol !== 'admin') return vistaEmpleada(x);
+  if (D.yo.rol !== 'admin') {
+    const yo = D.casa.team[D.yo.id];
+    if (yo?.baja && yo.baja <= hoyLocal() && !S.admin && !pendientes()) { borrarTodo(); return vistaInicio('Tu acceso terminó. Si es un error, pide una invitación nueva.'); }
+    return vistaEmpleada(x);
+  }
   if (r === 'conectar') return vistaConectar();
   if (!D.casa.info.lista && D.enlace && D.estado === 'espera') return paint('<header class="top"><h1>Casa en orden</h1></header><main class="page"><p class="card">Bajando los datos de tu casa.</p></main>');
   if (r === 'cuestionario' || !D.casa.info.lista) { if (!W) startWizard(equipo()); return wizard(); }
@@ -22,10 +26,11 @@ function render() {
 
 // ---------- Eventos ----------
 const LIMITS = { adults: [1, 15], kids: [0, 15], babies: [0, 6], pets: [0, 15], bedrooms: [1, 15], bathrooms: [1, 12], levels: [1, 5], washMin: [10, 180], dryMin: [10, 300], real: [1, 720] };
-function bump(k, dir) {
+function bump(k, dir, boton) {
   const [lo, hi] = LIMITS[k], step = ['washMin', 'dryMin', 'real'].includes(k) ? 5 : 1;
   const next = v => Math.min(hi, Math.max(lo, step === 5 ? (dir > 0 ? Math.floor(v / 5) * 5 + 5 : Math.ceil(v / 5) * 5 - 5) : v + dir));
-  if (k === 'real') { F.real = next(F.real); drawSheet(); } else { W.p[k] = next(W.p[k]); wizard(); }
+  const v = k === 'real' ? (F.real = next(F.real)) : (W.p[k] = next(W.p[k]));
+  boton.parentElement.querySelector('output').textContent = v + (k === 'real' ? ' min' : ''); // solo cambia el número: sin redibujar ni saltos
 }
 const flip = (l, v) => l.includes(v) ? l.filter(x => x !== v) : [...l, v];
 const guardarTarea = v => { guardarActividad(v); toast('Calendario actualizado'); };
@@ -33,7 +38,7 @@ const A = {
   ir(d) { S.seguro = false; ir(d.v); scrollTo(0, 0); },
   empezar() { D.yo = { rol: 'admin', id: 'admin' }; guardar(); ir('cuestionario'); }, ejemplo() { cargarEjemplo(); ir('hoy'); },
   range(d) { S.days = +d.v; render(); }, show(d) { S.show = d.v; render(); }, quien(d) { S.quien = d.v; render(); }, 'mas-hechas'() { S.hechas = 30; render(); },
-  inc: d => bump(d.k, 1), dec: d => bump(d.k, -1),
+  inc: (d, b) => bump(d.k, 1, b), dec: (d, b) => bump(d.k, -1, b),
   day(d) { const v = +d.v; if (d.k === 'act') { F.v.freq.days = flip(F.v.freq.days, v); drawSheet(); } else { const e = F ? F.emp : W.team[+d.k.slice(1)]; e.days = flip(e.days, v); F ? drawSheet() : wizard(); } },
   'inc-act'(d) { W.p.include = flip(W.p.include, d.v); wizard(); }, dryer(d) { W.p.dryer = d.v; W.p.dryMin = d.v === 'secadora' ? 60 : 120; wizard(); },
   'add-emp'() { W.team.push({ ...blankEmp(), color: W.team.length % 6 }); wizard(); }, 'del-emp'(d) { W.team.splice(+d.v, 1); wizard(); },
@@ -52,6 +57,7 @@ const A = {
   start(d) { marcar(d.id, +d.i, 'start'); toast('Tiempo corriendo'); render(); }, undo(d) { marcar(d.id, +d.i, 'undo'); render(); },
   cancel(d) { D.casa.quitar[d.id] = { on: true, t: ahora() }; cambio(RUTA_CASA); toast('Se quitó de este día'); render(); },
   'ver-como'(d) { S.admin = D.yo; D.yo = { rol: 'empleada', id: d.id }; ir('hoy'); scrollTo(0, 0); }, regresar() { D.yo = S.admin; S.admin = null; ir('equipo'); },
+  reemplazar: d => hojaReemplazo(D.casa.team[d.id]), 'quien-t'(d) { S.quienT = d.v; W ? wizard() : render(); },
   invitar: d => hojaInvitar({ id: d.id, rol: 'empleada' }, D.casa.team[d.id].name), 'invitar-admin': () => hojaInvitar({ id: 'admin', rol: 'admin' }, 'administrador'),
   async copiar() { try { await navigator.clipboard.writeText(F.url); toast('Enlace copiado'); } catch { $('#url').select(); toast('Selecciónalo y cópialo'); } },
   tema(d) { ponerTema(d.v); render(); }, async sync() { D.estado = 'espera'; render(); await sincronizar(); },
@@ -66,7 +72,7 @@ let busy = false;
 document.addEventListener('click', async ev => {
   if (ev.target.id === 'sheet') return closeSheet();
   const b = ev.target.closest('[data-a]'); if (!b || busy || !A[b.dataset.a]) return;
-  busy = true; try { await A[b.dataset.a](b.dataset); } catch (e) { toast(e.message); } finally { busy = false; }
+  busy = true; try { await A[b.dataset.a](b.dataset, b); } catch (e) { toast(e.message); } finally { busy = false; }
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && F) closeSheet(); });
 document.addEventListener('input', ev => {
@@ -74,7 +80,7 @@ document.addEventListener('input', ev => {
   if (el.id === 'buscar') { S.q = v; $('#lista').innerHTML = listaTareas(); }
   else if ('casa' in d) W.nombre = v;
   else if ('t' in d) F.text = v;
-  else if (d.e) { const e = F ? F.emp : W.team[+d.e]; e[d.k] = d.k === 'lunchMin' ? +v : v; }
+  else if (d.e) { const e = F ? F.emp : W.team[+d.e]; e[d.k] = /Min$/.test(d.k) ? +v : v; const r = el.closest('section,form').querySelector('[data-res]'); if (r) r.outerHTML = resumenJornada(e); if (d.k === 'aId') drawSheet(); }
   else if (d.st) F.v.steps[+d.st][d.k] = d.k === 'min' ? +v : v;
   else if (d.f) F.v.freq[d.f] = d.f === 'every' ? +v : v;
   else if (d.v && F?.v) F.v[d.v] = v;

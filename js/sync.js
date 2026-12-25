@@ -149,13 +149,28 @@ function guardarActividad(v) {
   cambio(RUTA_CASA);
 }
 function quitarActividad(id) { const a = D.casa.acts[id], hoy = hoyLocal(), t = ahora(); D.casa.acts[id] = a.since < hoy ? { ...a, until: addDays(hoy, -1), t } : { ...a, del: true, t }; cambio(RUTA_CASA); }
+function revisarHorario(v) {
+  if (!v.start || !v.end || toMin(v.end) - toMin(v.start) < 60) throw new Error('La salida debe ser al menos una hora después de la entrada.');
+  const mal = pausas(v).find(p => p.mal);
+  if (mal) throw new Error(`El descanso ${mal.tipo === 'antes' ? 'antes' : 'después'} de la comida no cabe en su horario. Cambia los minutos o la hora.`);
+  if (capacity(v) < 30) throw new Error('Con esos descansos casi no queda tiempo de trabajo.');
+}
 function guardarPersona(v) {
   if (!v.name.trim()) throw new Error('Escribe el nombre.');
   if (!v.days.length) throw new Error('Elige al menos un día de trabajo.');
-  if (!v.start || !v.end || toMin(v.end) - toMin(v.start) < 60) throw new Error('La salida debe ser al menos una hora después de la entrada.');
+  revisarHorario(v);
   const id = v.id && D.casa.team[v.id] ? v.id : nuevoId(), n = equipo(true).length;
-  D.casa.team[id] = { id, name: v.name.trim().slice(0, 40), days: [...v.days].sort(), start: v.start, end: v.end, lunchStart: v.lunchStart || '14:00', lunchMin: Math.min(120, Math.max(0, +v.lunchMin || 0)), color: v.color ?? n % 6, baja: v.baja || '', t: ahora() };
+  D.casa.team[id] = { id, name: v.name.trim().slice(0, 40), days: [...v.days].sort(), start: v.start, end: v.end, lunchStart: v.lunchStart || '14:00', lunchMin: Math.min(120, Math.max(0, +v.lunchMin || 0)), rest1Min: minutos(v.rest1Min), rest1At: v.rest1At || '', rest2Min: minutos(v.rest2Min), rest2At: v.rest2At || '', perfil: (v.perfil || '').trim().slice(0, 40), color: v.color ?? n % 6, baja: v.baja || '', t: ahora() };
   cambio(RUTA_CASA); return id;
+}
+const minutos = m => Math.min(180, Math.max(0, Math.round(+(m ?? DESCANSO)) || 0));
+/** Pasa el perfil (horario, descansos y tareas) a otra persona desde hoy. Lo ya hecho sigue a nombre de quien lo hizo. */
+function pasarPerfil(deId, { nombre, aId }) {
+  const de = D.casa.team[deId], hoy = hoyLocal(), suyas = actividades().filter(a => a.employeeId === deId);
+  const id = aId || guardarPersona({ ...de, id: '', name: nombre, baja: '' });
+  for (const a of suyas) guardarActividad({ ...a, employeeId: id });
+  if (!de.baja) { D.casa.team[deId] = { ...de, baja: hoy, t: ahora() }; cambio(RUTA_CASA); }
+  return id;
 }
 function crearPlan(nombre, perfil, team, acts) {
   const hoy = hoyLocal(), ids = {};

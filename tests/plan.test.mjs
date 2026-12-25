@@ -42,3 +42,10 @@ test('lo que no cabe se marca, no se encima', () => {
   const team = [emp('a', { start: '08:00', end: '09:30', lunchMin: 0 })], t = tasksFor(recommend(all, team), '2026-12-21');
   schedule(t, team); assert.ok(t.some(x => x.overflow)); 
 });
+test('los descansos quedan libres y descuentan el trabajo efectivo', () => {
+  const T = telefono(), e = emp('a', { rest1Min: 45, rest1At: '', rest2Min: 20, rest2At: '15:00' }), p = T.pausas(e);
+  assert.equal(p.length, 3); assert.ok(!p.some(x => x.mal)); assert.equal(T.capacity(e), 480 - 30 - 45 - 20);
+  const acts = recommend(all, [e]);
+  for (let i = 0; i < 14; i++) { const t = tasksFor(acts, addDays('2026-12-21', i)); schedule(t, [e]); check(t, [e]); for (const s of t.flatMap(x => x.steps)) if (s.type === 'active' && s.start != null) for (const x of p) assert.ok(s.end <= x.start || s.start >= x.end, 'nada durante el descanso'); }
+  assert.ok(T.pausas({ ...e, rest2Min: 100, rest2At: '' }).some(x => x.mal));
+});

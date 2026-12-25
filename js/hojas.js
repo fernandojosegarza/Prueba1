@@ -1,5 +1,5 @@
 // Panel inferior: marcar avance, editar tareas y personas.
-function openSheet(f) { F = f; drawSheet(); $('#sheet').hidden = false; $('#sheet form').scrollTop = 0; }
+function openSheet(f) { F = f; $('#sheet').classList.add('abre'); drawSheet(); $('#sheet').hidden = false; setTimeout(() => $('#sheet').classList.remove('abre'), 250); $('#sheet form').scrollTop = 0; }
 function closeSheet() { F = null; $('#sheet').hidden = true; $('#sheet').innerHTML = ''; }
 function drawSheet(err = '') {
   const old = $('#sheet form')?.scrollTop || 0;
@@ -33,6 +33,6 @@ function actSheet(a, team, { save, remove }) {
 }
 function empSheet(e) {
   const v = e ? { ...e, days: [...e.days] } : { ...blankEmp(), id: '', color: undefined };
-  openSheet({ title: e ? e.name : 'Nueva persona', emp: v, body: () => `${empFields(v, 0)}${e ? `<button type="button" class="btn ${v.baja ? '' : 'bad'} full" data-a="toggle-emp">${v.baja ? 'Volver a activar' : 'Ya no trabaja aquí'}</button>` : '<p class="sm dim">Después asígnale actividades en la sección Tareas.</p>'}<button class="btn main full">Guardar</button>`,
+  openSheet({ title: e ? e.name : 'Nueva persona', emp: v, body: () => `${empFields(v, 0)}${e && !v.baja ? `<button type="button" class="btn full" data-a="reemplazar" data-id="${esc(e.id)}">${icon('team', 20)}Pasar su perfil a otra persona</button>` : ''}${e ? `<button type="button" class="btn ${v.baja ? '' : 'bad'} full" data-a="toggle-emp">${v.baja ? 'Volver a activar' : 'Ya no trabaja aquí'}</button>` : '<p class="sm dim">Después asígnale actividades en la sección Tareas.</p>'}<button class="btn main full">Guardar</button>`,
     save: () => { guardarPersona(v); toast('Guardado'); } });
 }

@@ -77,7 +77,23 @@ const DEFAULT_PROFILE = {
 };
 
 function toMin(hhmm) { const [h, m] = String(hhmm).split(':').map(Number); return h * 60 + m; }
-const capacity = e => Math.max(0, toMin(e.end) - toMin(e.start) - (e.lunchMin || 0));
+// Pausas del día: comida y un descanso continuo antes y otro después. Sin hora fija, el descanso va a la mitad de ese tramo.
+const DESCANSO = 30;
+function pausas(e) {
+  const a = toMin(e.start), b = toMin(e.end), c = toMin(e.lunchStart || '14:00'), hay = (e.lunchMin || 0) > 0 && c >= a && c + e.lunchMin <= b, out = [];
+  if (hay) out.push({ tipo: 'comida', name: 'Comida', start: c, end: c + e.lunchMin });
+  const tramo = (tipo, name, min, at, x, y) => {
+    if (!min) return;
+    const s = at ? toMin(at) : Math.round((x + y - min) / 10) * 5;
+    out.push({ tipo, name, start: s, end: s + min, mal: s < x || s + min > y });
+  };
+  const m = hay ? c : Math.round((a + b) / 2);
+  tramo('antes', 'Descanso', e.rest1Min ?? DESCANSO, e.rest1At, a, m);
+  tramo('despues', 'Descanso', e.rest2Min ?? DESCANSO, e.rest2At, hay ? c + e.lunchMin : m, b);
+  return out.sort((p, q) => p.start - q.start);
+}
+// Trabajo efectivo: jornada menos comida y descansos.
+const capacity = e => Math.max(0, toMin(e.end) - toMin(e.start) - pausas(e).reduce((s, p) => s + p.end - p.start, 0));
 const activeMin = steps => steps.reduce((s, x) => s + (x.type === 'active' ? x.min : 0), 0);
 
 // Carga promedio (minutos activos) por empleado y día de la semana.

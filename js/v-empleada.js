@@ -2,7 +2,7 @@
 function vistaEmpleada(fecha) {
   const today = hoyLocal(), yo = D.casa.team[D.yo.id];
   if (!yo) return paint(`<header class="top"><h1>Casa en orden</h1></header><main class="page"><p class="card">${D.enlace ? 'Estamos bajando tus tareas. Revisa que tengas internet.' : 'No encontramos tu usuario.'}</p>${D.aviso ? `<p class="err">${esc(D.aviso)}</p>` : ''}<button class="btn full" data-a="ir" data-v="ajustes">Ajustes</button></main>`);
-  const d = { today, days: Array.from({ length: 7 }, (_, i) => shift(today, i - 3)).map(date => ({ date, tasks: tareas(date).filter(t => t.employeeId === yo.id) })) };
+  const d = { today, days: Array.from({ length: 7 }, (_, i) => shift(today, i - 3)).map(date => ({ date, tasks: tareas(date).filter(t => esDe(t, yo.id)) })) };
   S.date = d.days.some(x => x.date === fecha) ? fecha : today;
   const day = d.days.find(x => x.date === S.date), list = entries(day.tasks), isToday = S.date === d.today;
   const done = list.filter(x => x.s.status === 'done').length, sk = list.filter(x => x.s.status === 'skipped').length;

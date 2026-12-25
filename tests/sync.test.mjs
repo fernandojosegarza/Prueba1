@@ -90,3 +90,26 @@ test('ropa húmeda: se pospone, se abre el hueco y el administrador lo ve', asyn
   l.marcar(id, 4, 'done', { realMin: 20 }, hora(680)); assert.equal(l.tareas(hoy).find(x => x.id === id).status, 'done');
   l.marcar(id, 2, 'undo'); assert.ok(!l.tareas(hoy).find(x => x.id === id).steps[3].espera);
 });
+test('tareas juntas: misma hora, una marca vale para las dos', async () => {
+  const gh = github(), { a, l, r, L, R } = await casa(gh), hoy = a.hoyLocal(), hora = m => new Date(hoy + 'T00:00:00').getTime() + m * 6e4;
+  const base = { icon: 'star', area: 'otros', employeeId: L.id, con: [R.id], steps: [{ name: '', type: 'active', min: 40 }] };
+  a.guardarPersona({ ...R, start: '09:00' });
+  a.guardarActividad({ ...base, name: 'Mover muebles', freq: { type: 'weekly', days: [0, 1, 2, 3, 4, 5, 6], every: 1 } });
+  a.guardarActividad({ ...base, name: 'Lavar cortinas', freq: { type: 'once', date: hoy }, steps: [{ name: 'Meter', type: 'active', min: 10 }, { name: 'Secadora', type: 'wait', min: 40, machine: 'secadora' }, { name: 'Colgar', type: 'active', min: 20 }] });
+  await a.sincronizar(); await l.sincronizar(); await r.sincronizar();
+  for (let d = 0; d < 7; d++) for (const e of a.equipo()) {
+    const b = a.tareas(a.addDays(hoy, d)).filter(t => a.esDe(t, e.id)).flatMap(t => t.steps.filter(s => s.type === 'active' && s.start != null)).sort((x, y) => x.start - y.start);
+    for (let i = 1; i < b.length; i++) assert.ok(b[i].start >= b[i - 1].end, 'sin encimarse'); for (const s of b) for (const p of a.pausas(e)) assert.ok(s.end <= p.start || s.start >= p.end);
+  }
+  const de = (t, n) => t.tareas(hoy).find(x => x.name === n), m = de(l, 'Mover muebles');
+  assert.ok(m.steps[0].start >= 540, 'cuando las dos ya llegaron'); assert.equal(a.nombresDe(m), 'Lupita y Rosa');
+  r.marcar(m.id, 0, 'done', { realMin: 35 }, hora(600)); await r.sincronizar(); await l.sincronizar(); await a.sincronizar();
+  assert.equal(de(l, 'Mover muebles').status, 'done', 'Lupita ve lo que marcó Rosa'); assert.equal(de(a, 'Mover muebles').steps[0].by, R.id);
+  l.marcar(m.id, 0, 'undo'); await l.sincronizar(); await r.sincronizar(); assert.equal(de(r, 'Mover muebles').status, 'pending', 'el último cambio gana');
+  assert.ok(a.reporte(hoy, hoy).people.every(p => p.total > 0));
+  const c = de(l, 'Lavar cortinas'); l.marcar(c.id, 0, 'done', { realMin: 10 }, hora(560)); l.posponer(c.id, 2, 30, hora(605)); await l.sincronizar(); await r.sincronizar(); await a.sincronizar();
+  assert.equal(de(r, 'Lavar cortinas').steps[2].start, de(l, 'Lavar cortinas').steps[2].start, 'pospuesta para las dos'); assert.ok(de(r, 'Lavar cortinas').steps[2].start >= 635);
+  for (const e of a.equipo()) { const b = a.tareas(hoy).filter(t => a.esDe(t, e.id)).flatMap(t => t.steps.filter(s => s.type === 'active' && s.status === 'pending' && s.start != null)).sort((x, y) => x.start - y.start); for (let i = 1; i < b.length; i++) assert.ok(b[i].start >= b[i - 1].end, 'sin encimarse tras posponer'); }
+  assert.throws(() => { a.guardarPersona({ ...R, days: [1] }); a.guardarActividad({ ...base, name: 'X', freq: { type: 'weekly', days: [1, 2], every: 1 } }); }, /Rosa no trabaja: Mar/);
+  const id = a.pasarPerfil(R.id, { nombre: 'Carmen' }); assert.equal(a.nombresDe(a.actividades().find(x => x.name === 'Mover muebles')), 'Lupita y Carmen'); assert.ok(id);
+});

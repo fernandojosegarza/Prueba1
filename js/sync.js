@@ -48,13 +48,14 @@ async function probarEnlace(enlace) {
   if (!r.private) throw new Error('Ese repositorio es público. Hazlo privado antes de conectarlo.');
   if (r.permissions && !r.permissions.push) throw new Error('La clave solo puede leer. Dale permiso Contents: Read and write.');
 }
-const interesa = n => n === RUTA_CASA || (/^avance-[\w-]+-\d{4}-\d\d\.json$/.test(n) && n.slice(-12, -5) >= addDays(hoyLocal(), -40).slice(0, 7) && (D.yo?.rol === 'admin' || n.startsWith(`avance-${D.yo?.id}-`)));
+const companeras = () => new Set(Object.values(D.casa.acts).filter(a => !a.del && a.con?.length && esDe(a, D.yo?.id)).flatMap(quienesDe)); // con quién comparte tareas
+const interesa = n => n === RUTA_CASA || (/^avance-[\w-]+-\d{4}-\d\d\.json$/.test(n) && n.slice(-12, -5) >= addDays(hoyLocal(), -40).slice(0, 7) && (D.yo?.rol === 'admin' || n.startsWith(`avance-${D.yo?.id}-`) || [...companeras()].some(id => n.startsWith(`avance-${id}-`))));
 
 async function bajar() {
   let lista = [];
   try { lista = await git('/contents/datos'); } catch (e) { if (e.status !== 404) throw e; await git(''); } // 404: todavía no hay datos
   let nuevo = false;
-  for (const f of lista) {
+  for (const f of lista.sort((a, b) => (b.name === RUTA_CASA) - (a.name === RUTA_CASA))) { // el plan va primero
     if (!interesa(f.name) || D.shas[f.name] === f.sha) continue;
     const remoto = await git(`/contents/datos/${f.name}`, { crudo: true }), junto = juntar(f.name, leerLocal(f.name), remoto);
     if (!igual(junto, leerLocal(f.name))) { ponerLocal(f.name, junto); nuevo = true; }
@@ -105,6 +106,8 @@ function leerInvitacion(txt) {
 // ---------- Operaciones ----------
 const motivoEspera = w => w.machine === 'lavadora' ? 'Aún no termina' : w.machine === 'secadora' || /sec(a|á)/i.test(w.name) ? 'Aún está húmeda' : 'Aún no está lista';
 const finEspera = (w, previo) => w.espera ? Date.parse(w.espera.hasta) : Date.parse(previo.doneAt) + w.min * 6e4;
+const enLista = l => l.length < 2 ? l[0] || '' : `${l.slice(0, -1).join(', ')} y ${l.at(-1)}`;
+const nombresDe = (a, team = Object.values(D.casa.team)) => enLista(quienesDe(a).map(id => team.find(e => e.id === id)?.name).filter(Boolean));
 const nuevoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const VENTANA = 3; // días antes y después que puede cambiar la empleada
 const equipo = todas => Object.values(D.casa.team).filter(e => todas || !e.baja).sort((a, b) => a.color - b.color);
@@ -121,9 +124,11 @@ function tareas(date) {
   const out = planDia(D.casa, date).map(t => { const r = hechas[t.id]; delete hechas[t.id]; return r && !r.libre ? { ...t, ...r.tarea } : t; });
   for (const r of Object.values(hechas)) if (!r.libre) out.push(r.tarea); // hecha antes de que cambiara el plan
   // Horarios recorridos por algo pospuesto
-  for (const p in D.avance) { const h = D.avance[p][date + '|~plan']?.horas; if (h) for (let i = 0; i < out.length; i++) { const x = h[out[i].id]; if (x?.length === out[i].steps.length) { const steps = out[i].steps.map((s, j) => s.status === 'done' || s.status === 'skipped' ? s : { ...s, start: x[j][0], end: x[j][1] }); out[i] = { ...out[i], steps, overflow: steps.some(s => s.type === 'active' && s.status === 'pending' && s.start == null) }; } } }
+  for (const { horas: h } of Object.values(D.avance).map(x => x[date + '|~plan']).filter(Boolean).sort((a, b) => a.t - b.t)) { for (let i = 0; i < out.length; i++) { const x = h[out[i].id]; if (x?.length === out[i].steps.length) { const steps = out[i].steps.map((s, j) => s.status === 'done' || s.status === 'skipped' ? s : { ...s, start: x[j][0], end: x[j][1] }); out[i] = { ...out[i], steps, overflow: steps.some(s => s.type === 'active' && s.status === 'pending' && s.start == null) }; } } }
   return (cache[date] = out.map(t => ({ ...t, status: estadoDe(t) })));
 }
+const marcaDe = t => esDe(t, D.yo?.id) ? D.yo.id : t.employeeId; // quién lo registró
+const despuesDe = id => { let m = 0; for (const p in D.avance) m = Math.max(m, D.avance[p][id]?.t || 0); return Math.max(ahora(), m + 1); };
 function marcar(id, i, accion, datos = {}, cuando = Date.now()) {
   const date = id.slice(0, 10), hoy = hoyLocal(), t = structuredClone(tareas(date).find(x => x.id === id));
   if (date < addDays(hoy, -VENTANA) && !D.demo || date > addDays(hoy, VENTANA)) throw new Error('Ese día ya no se puede cambiar.');
@@ -131,12 +136,12 @@ function marcar(id, i, accion, datos = {}, cuando = Date.now()) {
   if (accion !== 'undo' && t.steps.slice(0, i).some(x => x.type === 'active' && x.status !== 'done')) throw new Error('Primero termina el paso anterior.');
   const desde = t.steps.slice(i).filter(x => x.type === 'active');
   if (accion === 'start') s.startedAt = ts;
-  else if (accion === 'done') { Object.assign(s, { status: 'done', doneAt: ts, realMin: datos.realMin, issue: (datos.issue || '').trim().slice(0, 500) }); delete s.reason; }
-  else if (accion === 'skip') { const reason = (datos.reason || '').trim().slice(0, 500); if (!reason) throw new Error('Elige o escribe un motivo.'); for (const x of desde) { Object.assign(x, { status: 'skipped', doneAt: ts, reason }); delete x.realMin; delete x.issue; } }
-  else { for (const x of t.steps.slice(i)) delete x.espera; for (const x of desde) { x.status = 'pending'; for (const k of ['startedAt', 'doneAt', 'realMin', 'issue', 'reason']) delete x[k]; } }
+  else if (accion === 'done') { Object.assign(s, { status: 'done', doneAt: ts, by: marcaDe(t), realMin: datos.realMin, issue: (datos.issue || '').trim().slice(0, 500) }); delete s.reason; }
+  else if (accion === 'skip') { const reason = (datos.reason || '').trim().slice(0, 500); if (!reason) throw new Error('Elige o escribe un motivo.'); for (const x of desde) { Object.assign(x, { status: 'skipped', doneAt: ts, reason, by: marcaDe(t) }); delete x.realMin; delete x.issue; } }
+  else { for (const x of t.steps.slice(i)) delete x.espera; for (const x of desde) { x.status = 'pending'; for (const k of ['startedAt', 'doneAt', 'realMin', 'issue', 'reason', 'by']) delete x[k]; } }
   t.status = estadoDe(t);
-  const p = rutaAvance(t.employeeId, date), { status, ...tarea } = t;
-  D.avance[p] = { ...D.avance[p], [id]: { t: ahora(), tarea, ...(status === 'pending' && { libre: true }) } };
+  const p = rutaAvance(marcaDe(t), date), { status, ...tarea } = t;
+  D.avance[p] = { ...D.avance[p], [id]: { t: despuesDe(id), tarea, ...(status === 'pending' && { libre: true }) } };
   cambio(p);
 }
 const minutoDe = iso => { const d = new Date(iso); return d.getHours() * 60 + d.getMinutes(); };
@@ -147,22 +152,25 @@ function verPosponer(id, i, min, cuando = Date.now()) {
   if (w?.type !== 'wait' || t.steps[i].status !== 'pending' || t.steps[i - 2]?.status !== 'done') throw new Error('Ese paso no se puede posponer.');
   const antes = Object.fromEntries(tasks.map(x => [x.id, x.steps.map(s => s.start)]));
   w.espera = { hasta: new Date(cuando + min * 6e4).toISOString(), veces: (w.espera?.veces || 0) + 1, total: (w.espera?.total || 0) + min }; delete t.steps[i].startedAt;
-  const horas = reacomodar(tasks, D.casa.team[t.employeeId], minutoDe(new Date(cuando).toISOString()), minutoDe);
-  const movidas = tasks.filter(x => x.id !== id && horas[x.id]).map(x => { const j = x.steps.findIndex(s => s.type === 'active' && s.status === 'pending'); return { name: x.steps.length > 1 ? x.steps[j].name : x.name, de: antes[x.id][j], a: horas[x.id][j][0] }; }).filter(m => m.de !== m.a).sort((x, y) => (x.a ?? 9999) - (y.a ?? 9999));
+  const desde = minutoDe(new Date(cuando).toISOString()), van = equipo().filter(e => esDe(t, e.id)), yo = van.find(e => e.id === marcaDe(t)) || van[0];
+  const horas = reacomodar(tasks, yo, desde, minutoDe, van, id);
+  if (horas[id]?.[i][0] != null) for (const e of van) if (e.id !== yo.id) Object.assign(horas, reacomodar(tasks, e, desde, minutoDe, van, id, horas[id]));
+  const movidas = tasks.filter(x => x.id !== id && horas[x.id] && esDe(x, yo.id)).map(x => { const j = x.steps.findIndex(s => s.type === 'active' && s.status === 'pending'); return { name: x.steps.length > 1 ? x.steps[j].name : x.name, de: antes[x.id][j], a: horas[x.id][j][0] }; }).filter(m => m.de !== m.a).sort((x, y) => (x.a ?? 9999) - (y.a ?? 9999));
   return { t, horas, tarde: (horas[id]?.[i][0] ?? 0) - minutoDe(w.espera.hasta) > 5, regreso: horas[id]?.[i][0] ?? null, movidas };
 }
 function posponer(id, i, min, cuando = Date.now()) {
-  const { t, horas } = verPosponer(id, i, min, cuando), date = id.slice(0, 10), p = rutaAvance(t.employeeId, date), { status, ...tarea } = t;
-  D.avance[p] = { ...D.avance[p], [id]: { t: ahora(), tarea }, [date + '|~plan']: { t: ahora(), horas } };
+  const { t, horas } = verPosponer(id, i, min, cuando), date = id.slice(0, 10), p = rutaAvance(marcaDe(t), date), { status, ...tarea } = t;
+  D.avance[p] = { ...D.avance[p], [id]: { t: despuesDe(id), tarea }, [date + '|~plan']: { t: ahora(), horas } };
   cambio(p);
 }
-function guardarActividad(v) {
+function guardarActividad(v, revisarDias = true) {
   const hoy = hoyLocal(), vieja = v.id && D.casa.acts[v.id], t = ahora();
   const c = CATALOG.find(x => x.key === v.key);
-  const a = { key: v.key || '', rank: c?.rank ?? 9, after: c?.after || [], name: v.name.trim(), icon: v.icon, area: v.area, employeeId: v.employeeId, at: v.at || '', notes: (v.notes || '').trim(), why: v.why || '', freq: v.freq,
+  const a = { key: v.key || '', rank: c?.rank ?? 9, after: c?.after || [], name: v.name.trim(), icon: v.icon, area: v.area, employeeId: v.employeeId, con: (v.con || []).filter(id => id !== v.employeeId && D.casa.team[id]), at: v.at || '', notes: (v.notes || '').trim(), why: v.why || '', freq: v.freq,
     steps: v.steps.map(s => ({ name: (s.name || '').trim() || (s.type === 'wait' ? 'Espera' : v.name.trim()), type: s.type, min: Math.min(480, Math.max(1, Math.round(+s.min) || 1)), machine: s.machine || '' })) };
   if (!a.name) throw new Error('Escribe el nombre de la actividad.');
   if (!D.casa.team[a.employeeId]) throw new Error('Elige a quién le toca.');
+  for (const id of revisarDias && a.con.length && a.freq.type === 'weekly' ? quienesDe(a) : []) { const e = D.casa.team[id], no = a.freq.days.filter(d => !e.days.includes(d)); if (no.length) throw new Error(`${e.name} no trabaja: ${no.map(d => DAY_NAMES[d]).join(', ')}. Para hacerla juntas, elige días en que trabajen todas.`); }
   if (a.steps[0].type === 'wait') throw new Error('El primer paso no puede ser una espera.');
   if (a.freq.type === 'weekly' ? !a.freq.days.length : !a.freq.date) throw new Error('Elige al menos un día.');
   if (vieja && vieja.since < hoy) { D.casa.acts[vieja.id] = { ...vieja, until: addDays(hoy, -1), t }; const id = nuevoId(); D.casa.acts[id] = { ...a, id, aid: vieja.aid, since: hoy, t }; }
@@ -187,9 +195,9 @@ function guardarPersona(v) {
 const minutos = m => Math.min(180, Math.max(0, Math.round(+(m ?? DESCANSO)) || 0));
 /** Pasa el perfil (horario, descansos y tareas) a otra persona desde hoy. Lo ya hecho sigue a nombre de quien lo hizo. */
 function pasarPerfil(deId, { nombre, aId }) {
-  const de = D.casa.team[deId], hoy = hoyLocal(), suyas = actividades().filter(a => a.employeeId === deId);
+  const de = D.casa.team[deId], hoy = hoyLocal(), suyas = actividades().filter(a => esDe(a, deId));
   const id = aId || guardarPersona({ ...de, id: '', name: nombre, baja: '' });
-  for (const a of suyas) guardarActividad({ ...a, employeeId: id });
+  for (const a of suyas) { const q = [...new Set(quienesDe(a).map(x => x === deId ? id : x))]; guardarActividad({ ...a, employeeId: q[0], con: q.slice(1) }, false); }
   if (!de.baja) { D.casa.team[deId] = { ...de, baja: hoy, t: ahora() }; cambio(RUTA_CASA); }
   return id;
 }
@@ -198,13 +206,13 @@ function crearPlan(nombre, perfil, team, acts) {
   D.casa.info = { nombre, perfil, lista: true, inicio: D.casa.info.inicio || hoy, t: ahora() };
   for (const e of team) ids[e.id] = guardarPersona(e);
   for (const a of actividades()) if (a.key) quitarActividad(a.id);
-  for (const a of acts) guardarActividad({ ...a, id: null, employeeId: ids[a.employeeId] });
+  for (const a of acts) guardarActividad({ ...a, id: null, employeeId: ids[a.employeeId], con: (a.con || []).map(x => ids[x]) });
 }
 function reporte(from, to) {
   const ts = [], days = []; for (let d = from; d <= to; d = addDays(d, 1)) { const l = tareas(d); ts.push(...l); days.push({ date: d, ...suma(l) }); }
-  const quien = id => D.casa.team[id]?.name || '', por = {}; for (const t of ts) (por[t.aid] ||= []).push(t);
-  const comments = []; for (const t of ts) { let v = ''; for (const s of t.steps) { if (s.espera) comments.push({ date: t.date, who: quien(t.employeeId), task: t.name, icon: t.icon, area: t.area, kind: 'snooze', text: `${motivoEspera(s)}. Se pospuso ${s.espera.veces === 1 ? 'una vez' : s.espera.veces + ' veces'}, ${s.espera.total} min en total` }); const text = s.reason || s.issue; if (!text || (s.reason && s.reason === v)) continue; v = s.reason || ''; comments.push({ date: t.date, who: quien(t.employeeId), task: t.name, icon: t.icon, area: t.area, kind: s.reason ? 'reason' : 'issue', text }); } }
-  return { from, to, total: suma(ts), days, comments: comments.reverse(), people: equipo(true).map(e => ({ ...e, ...suma(ts.filter(t => t.employeeId === e.id)) })).filter(e => e.total), activities: Object.values(por).map(l => ({ name: l[0].name, icon: l[0].icon, area: l[0].area, ...suma(l) })), tasks: ts };
+  const quien = nombresDe, por = {}; for (const t of ts) (por[t.aid] ||= []).push(t);
+  const comments = []; for (const t of ts) { let v = ''; for (const s of t.steps) { if (s.espera) comments.push({ date: t.date, who: quien(t), task: t.name, icon: t.icon, area: t.area, kind: 'snooze', text: `${motivoEspera(s)}. Se pospuso ${s.espera.veces === 1 ? 'una vez' : s.espera.veces + ' veces'}, ${s.espera.total} min en total` }); const text = s.reason || s.issue; if (!text || (s.reason && s.reason === v)) continue; v = s.reason || ''; comments.push({ date: t.date, who: quien(t), task: t.name, icon: t.icon, area: t.area, kind: s.reason ? 'reason' : 'issue', text }); } }
+  return { from, to, total: suma(ts), days, comments: comments.reverse(), people: equipo(true).map(e => ({ ...e, ...suma(ts.filter(t => esDe(t, e.id))) })).filter(e => e.total), activities: Object.values(por).map(l => ({ name: l[0].name, icon: l[0].icon, area: l[0].area, ...suma(l) })), tasks: ts };
 }
 function suma(l) {
   const r = { total: l.length, done: 0, skipped: 0, pending: 0, planMin: 0, realMin: 0 };

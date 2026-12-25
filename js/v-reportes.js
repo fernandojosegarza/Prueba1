@@ -1,7 +1,7 @@
 // Reportes del administrador.
 function vistaReportes() {
   const to = hoyLocal(), from = [shift(to, 1 - S.days), D.casa.info.inicio].sort()[1], r = reporte(from, to); S.rep = r;
-  r.rows = r.tasks.map(t => ({ date: t.date, who: D.casa.team[t.employeeId]?.name || '', name: t.name, icon: t.icon, area: t.area, status: t.status, planMin: activeMin(t.steps), realMin: t.steps.reduce((s, x) => s + (x.status === 'done' ? x.realMin ?? x.min : 0), 0), comment: [...new Set(t.steps.map(x => x.reason || x.issue).filter(Boolean))].join(' | ') }));
+  r.rows = r.tasks.map(t => ({ date: t.date, who: nombresDe(t), name: t.name, icon: t.icon, area: t.area, status: t.status, planMin: activeMin(t.steps), realMin: t.steps.reduce((s, x) => s + (x.status === 'done' ? x.realMin ?? x.min : 0), 0), comment: [...new Set(t.steps.map(x => x.reason || x.issue).filter(Boolean))].join(' | ') }));
   const T = r.total, pct = n => T.total ? Math.round(n / T.total * 100) : 0, top = Math.max(1, ...r.days.map(d => d.total)), diff = T.planMin ? Math.round((T.realMin / T.planMin - 1) * 100) : 0;
   const late = r.activities.filter(a => a.done < a.total).sort((a, b) => b.total - b.done - (a.total - a.done)).slice(0, 6);
   const group = s => r.rows.filter(x => s === 'done' ? x.status === 'done' : x.status !== 'done').reverse();

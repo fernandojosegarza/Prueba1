@@ -97,12 +97,15 @@ const capacity = e => Math.max(0, toMin(e.end) - toMin(e.start) - pausas(e).redu
 const activeMin = steps => steps.reduce((s, x) => s + (x.type === 'active' ? x.min : 0), 0);
 
 // Carga promedio (minutos activos) por empleado y día de la semana.
+// Personas de una tarea: una sola o varias juntas.
+const quienesDe = a => a.quienes || [...new Set([a.employeeId, ...(a.con || [])])];
+const esDe = (a, id) => quienesDe(a).includes(id);
 function weekLoad(activities, team) {
   const out = {};
   for (const e of team) out[e.id] = Array(7).fill(0);
   for (const a of activities) {
-    if (a.freq.type !== 'weekly' || !out[a.employeeId]) continue;
-    for (const d of a.freq.days) out[a.employeeId][d] += activeMin(a.steps) / (a.freq.every || 1);
+    if (a.freq.type !== 'weekly') continue;
+    for (const id of quienesDe(a)) if (out[id]) for (const d of a.freq.days) out[id][d] += activeMin(a.steps) / (a.freq.every || 1);
   }
   return out;
 }

@@ -7,6 +7,14 @@ const P = {
   vacuum: '<path d="M4 20h7l-1-4H5zM7.500 16 11 4h4l2 8"/><circle cx="17" cy="16.500" r="4"/>',
   toilet: '<path d="M6 3h5v8H6zM4 11h15c0 4-2.500 6-5 6.500V21H8v-4c-2.500-1-4-3-4-6z"/>',
   stove: '<rect x="4" y="8" width="16" height="13" rx="2"/><path d="M7 16h10M8 12h.01M12 12h.01M16 12h.01M8 5V3M12 5V3M16 5V3"/>',
+  car: '<path d="M3 16v-4l2-5.500A2 2 0 0 1 7 5h10a2 2 0 0 1 2 1.500l2 5.500v4zM3 12h18M5 16v2.500M19 16v2.500M7 14h.01M17 14h.01"/>',
+  garage: '<path d="M3 21V9l9-5 9 5v12M7 21v-9h10v9M7 15h10M7 18h10"/>',
+  water: '<path d="M6 10h9v10H6zM15 13l6-5M19.500 6.500l2.500 3M6 12H4a1.500 1.500 0 0 0 0 5h2M8 10a3 3 0 0 1 5 0"/>',
+  mower: '<path d="M3 5h3l3.500 9M5 14h12l2 3H5z"/><circle cx="7" cy="19" r="2"/><circle cx="16" cy="19" r="2"/><path d="M19 12V9M22 12l-1-2.500"/>',
+  shears: '<circle cx="6" cy="18" r="2.500"/><circle cx="18" cy="18" r="2.500"/><path d="M7.500 16 17 3M16.500 16 7 3"/>',
+  leaf: '<path d="M5 19c-1-9 5-14 15-14 0 10-5 16-13 14M5 21c1-5 4-8 9-10"/>',
+  grill: '<path d="M4 9h16a8 8 0 0 1-16 0zM9 16l-3 5M15 16l3 5M9 6V3M12 6V3M15 6V3"/>',
+  dishwasher: '<rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M4 8h16M7.500 5.500h.01M11 5.500h2"/><circle cx="12" cy="14.500" r="3.800"/>',
   plate: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.500"/>',
   pot: '<path d="M4 10h16v7a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3zM2 12h2M20 12h2M6 7h12M12 7V4"/>',
   sun: '<path d="M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM16 10h2a2.500 2.500 0 0 1 0 5h-2M8 6V3M12 6V3M3 21.500h14"/>',
@@ -30,5 +38,5 @@ const P = {
   play: '<path d="M7 4.500v15l12-7.500z"/>', undo: '<path d="M8 4 4 8l4 4M4 8h10a5.500 5.500 0 0 1 0 11H8"/>', warn: '<path d="M12 3 2 20h20zM12 10v4M12 17h.01"/>', talk: '<path d="M4 5h16v11H10l-5 4v-4H4z"/>',
   lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', gear: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>', link: '<path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/>', cloud: '<path d="M7 18a4.500 4.500 0 1 1 .8-8.900A6 6 0 0 1 19 11a3.500 3.500 0 0 1-1 7z"/>', home: '<path d="M4 11 12 4l8 7v9H4zM10 20v-5h4v5"/>',
 };
-const ACTIVITY_ICONS = ['washer', 'sheet', 'towel', 'iron', 'mop', 'broom', 'vacuum', 'duster', 'toilet', 'stove', 'plate', 'pot', 'sun', 'fridge', 'bed', 'window', 'closet', 'trash', 'cart', 'plant', 'paw', 'kid', 'star'];
+const ACTIVITY_ICONS = ['washer', 'sheet', 'towel', 'iron', 'mop', 'broom', 'vacuum', 'duster', 'toilet', 'stove', 'plate', 'pot', 'sun', 'fridge', 'bed', 'window', 'closet', 'trash', 'cart', 'plant', 'paw', 'kid', 'star', 'dishwasher', 'car', 'garage', 'water', 'mower', 'shears', 'leaf', 'grill'];
 const icon = (n, size = 24) => `<svg class="ic" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n] || P.star}</svg>`;

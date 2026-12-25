@@ -1,5 +1,5 @@
 // Núcleo: rutas con #, eventos, actualización periódica y arranque.
-const VERSION = '3.3.0';
+const VERSION = '3.4.0';
 const S = { tab: 'hoy', date: '', days: 7 }; // estado de pantalla
 let W = null;   // cuestionario en curso
 let F = null;   // formulario del panel inferior
@@ -25,9 +25,9 @@ function render() {
 }
 
 // ---------- Eventos ----------
-const LIMITS = { adults: [1, 15], kids: [0, 15], babies: [0, 6], pets: [0, 15], bedrooms: [1, 15], bathrooms: [1, 12], levels: [1, 5], washMin: [10, 180], dryMin: [10, 300], real: [1, 720] };
+const LIMITS = { adults: [1, 15], kids: [0, 15], babies: [0, 6], pets: [0, 15], bedrooms: [1, 15], bathrooms: [1, 12], levels: [1, 5], cars: [0, 8], washMin: [10, 180], dryMin: [10, 300], dishMin: [15, 240], real: [1, 720] };
 function bump(k, dir, boton) {
-  const [lo, hi] = LIMITS[k], step = ['washMin', 'dryMin', 'real'].includes(k) ? 5 : 1;
+  const [lo, hi] = LIMITS[k], step = ['washMin', 'dryMin', 'dishMin', 'real'].includes(k) ? 5 : 1;
   const next = v => Math.min(hi, Math.max(lo, step === 5 ? (dir > 0 ? Math.floor(v / 5) * 5 + 5 : Math.ceil(v / 5) * 5 - 5) : v + dir));
   const v = k === 'real' ? (F.real = next(F.real)) : (W.p[k] = next(W.p[k]));
   boton.parentElement.querySelector('output').textContent = v + (k === 'real' ? ' min' : ''); // solo cambia el número: sin redibujar ni saltos
@@ -40,7 +40,7 @@ const A = {
   range(d) { S.days = +d.v; render(); }, show(d) { S.show = d.v; render(); }, quien(d) { S.quien = d.v; render(); }, 'mas-hechas'() { S.hechas = 30; render(); },
   inc: (d, b) => bump(d.k, 1, b), dec: (d, b) => bump(d.k, -1, b),
   day(d) { const v = +d.v; if (d.k === 'act') { F.v.freq.days = flip(F.v.freq.days, v); drawSheet(); } else { const e = F ? F.emp : W.team[+d.k.slice(1)]; e.days = flip(e.days, v); F ? drawSheet() : wizard(); } },
-  'inc-act'(d) { W.p.include = flip(W.p.include, d.v); wizard(); }, dryer(d) { W.p.dryer = d.v; W.p.dryMin = d.v === 'secadora' ? 60 : 120; wizard(); },
+  'inc-act'(d) { W.p.include = flip(W.p.include, d.v); wizard(); }, dishes(d) { W.p.dishes = d.v; wizard(); }, dryer(d) { W.p.dryer = d.v; W.p.dryMin = d.v === 'secadora' ? 60 : 120; wizard(); },
   'add-emp'() { W.team.push({ ...blankEmp(), color: W.team.length % 6 }); wizard(); }, 'del-emp'(d) { W.team.splice(+d.v, 1); wizard(); },
   'wiz-next': () => wizNext(), 'wiz-back'() { if (!W.step) { W = null; return ir('actividades'); } wizMove(-1); },
   'edit-w'(d) { const a = W.acts.find(x => x.id === d.id); actSheet(a, W.team, { save: v => { W.acts = W.acts.map(x => x.id === a.id ? v : x); }, remove: () => { W.acts = W.acts.filter(x => x.id !== a.id); } }); },

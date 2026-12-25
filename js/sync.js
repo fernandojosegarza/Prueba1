@@ -104,7 +104,7 @@ function leerInvitacion(txt) {
 }
 
 // ---------- Operaciones ----------
-const motivoEspera = w => w.machine === 'lavadora' ? 'Aún no termina' : w.machine === 'secadora' || /sec(a|á)/i.test(w.name) ? 'Aún está húmeda' : 'Aún no está lista';
+const motivoEspera = w => ['lavadora', 'lavavajillas'].includes(w.machine) ? 'Aún no termina' : w.machine === 'secadora' || /sec(a|á)/i.test(w.name) ? 'Aún está húmeda' : 'Aún no está lista';
 const finEspera = (w, previo) => w.espera ? Date.parse(w.espera.hasta) : Date.parse(previo.doneAt) + w.min * 6e4;
 const enLista = l => l.length < 2 ? l[0] || '' : `${l.slice(0, -1).join(', ')} y ${l.at(-1)}`;
 const nombresDe = (a, team = Object.values(D.casa.team)) => enLista(quienesDe(a).map(id => team.find(e => e.id === id)?.name).filter(Boolean));

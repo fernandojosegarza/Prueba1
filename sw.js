@@ -1,5 +1,5 @@
 // Guarda la app para usarla sin internet. Sube VERSION junto con los ?v= de index.html y VERSION en js/app.js.
-const VERSION = '3.3.0', CACHE = 'casa-' + VERSION, V = '?v=' + VERSION;
+const VERSION = '3.4.0', CACHE = 'casa-' + VERSION, V = '?v=' + VERSION;
 const ARCHIVOS = ['./', 'manifest.webmanifest', 'fonts/rubik.woff2', 'icons/icono.svg', 'icons/icono-192.png', 'icons/apple-180.png', 'css/estilo.css' + V,
   ...'data-actividades plan sync iconos util hojas v-dia v-empleada v-admin v-tareas v-reportes v-cuestionario v-ajustes app'.split(' ').map(n => 'js/' + n + '.js' + V)];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARCHIVOS.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())));

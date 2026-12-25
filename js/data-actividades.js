@@ -29,7 +29,9 @@ const CATALOG = [
   { key: 'camas', name: 'Tender camas', icon: 'bed', area: 'cuartos', rank: 1,
     make: p => ({ steps: unPaso('Tender camas', 5 + 5 * p.bedrooms), week: 7, why: plural(p.bedrooms, 'recámara', 'recámaras') }) },
   { key: 'trastes', name: 'Lavar trastes', icon: 'plate', area: 'cocina', rank: 2,
-    make: p => ({ steps: unPaso('Lavar trastes', Math.min(50, 15 + 5 * gente(p))), week: 7, why: `Son ${plural(gente(p), 'persona', 'personas')} en casa` }) },
+    make: p => p.dishes === 'maquina'
+      ? { steps: [{ name: 'Meter trastes al lavavajillas', type: 'active', min: Math.min(20, Math.round((5 + 1.5 * gente(p)) / 5) * 5) }, { name: 'Lavavajillas trabajando', type: 'wait', min: p.dishMin, machine: 'lavavajillas' }, { name: 'Sacar y guardar trastes', type: 'active', min: 10 }], week: 7, why: `Con lavavajillas, para ${plural(gente(p), 'persona', 'personas')}` }
+      : { steps: unPaso('Lavar trastes', Math.min(50, 15 + 5 * gente(p))), week: 7, why: `A mano, para ${plural(gente(p), 'persona', 'personas')}` } },
   { key: 'mascotas', name: 'Limpiar área de mascotas', icon: 'paw', area: 'fuera', rank: 3,
     make: p => ({ steps: unPaso('Limpiar área de mascotas', 10 + 5 * Math.max(1, p.pets)), week: 7, why: p.pets ? plural(p.pets, 'mascota', 'mascotas') : 'A diario por higiene' }) },
   { key: 'sacudir', name: 'Sacudir muebles', icon: 'duster', area: 'cuartos', rank: 4,
@@ -58,8 +60,24 @@ const CATALOG = [
     make: () => ({ steps: unPaso('Sacar la basura', 10), week: 3, why: 'Ajusta los días a tu ruta de recolección' }) },
   { key: 'super', name: 'Ir al súper', icon: 'cart', area: 'otros', rank: 9,
     make: () => ({ steps: unPaso('Ir al súper', 75), week: 1, why: 'Una compra grande por semana' }) },
-  { key: 'patio', name: 'Barrer patio y regar plantas', icon: 'plant', area: 'fuera', rank: 3,
-    make: () => ({ steps: unPaso('Barrer patio y regar plantas', 30), week: 3, why: 'Tres veces por semana' }) },
+  { key: 'patio', name: 'Barrer patio', icon: 'broom', area: 'fuera', rank: 3,
+    make: () => ({ steps: unPaso('Barrer patio', 20), week: 3, why: 'Tres veces por semana' }) },
+  { key: 'regar', name: 'Regar plantas', icon: 'water', area: 'fuera', rank: 3,
+    make: () => ({ steps: unPaso('Regar plantas', 20), week: 3, why: 'Tres veces por semana; súbelo en época de calor' }) },
+  { key: 'cochera', name: 'Limpiar cochera', icon: 'garage', area: 'fuera', rank: 4,
+    make: p => ({ steps: unPaso('Limpiar cochera', 15 + 5 * Math.max(1, p.cars)), week: 1, why: 'Una vez por semana' }) },
+  { key: 'banqueta', name: 'Barrer banqueta', icon: 'broom', area: 'fuera', rank: 3,
+    make: () => ({ steps: unPaso('Barrer banqueta', 15), week: 2, why: 'Dos veces por semana' }) },
+  { key: 'carros', name: 'Lavar los carros', icon: 'car', area: 'fuera', rank: 4,
+    make: p => ({ steps: unPaso('Lavar los carros', 40 * Math.max(1, p.cars)), week: 1, why: plural(Math.max(1, p.cars), 'carro', 'carros') + ', una vez por semana' }) },
+  { key: 'zacate', name: 'Cortar el zacate', icon: 'mower', area: 'fuera', rank: 3,
+    make: () => ({ steps: unPaso('Cortar el zacate', 60), week: 1, every: 2, why: 'Cada dos semanas; en época de lluvia puede tocar cada semana' }) },
+  { key: 'podar', name: 'Podar plantas', icon: 'shears', area: 'fuera', rank: 3,
+    make: () => ({ steps: unPaso('Podar plantas', 45), week: 1, every: 4, why: 'Una vez al mes' }) },
+  { key: 'hojas', name: 'Recoger hojas y quitar maleza', icon: 'leaf', area: 'fuera', rank: 3,
+    make: () => ({ steps: unPaso('Recoger hojas y quitar maleza', 30), week: 1, why: 'Una vez por semana' }) },
+  { key: 'terraza', name: 'Limpiar asador y muebles de exterior', icon: 'grill', area: 'fuera', rank: 4,
+    make: () => ({ steps: unPaso('Limpiar asador y muebles de exterior', 30), week: 1, every: 2, why: 'Cada dos semanas' }) },
   { key: 'ninos', name: 'Apoyo con los niños', icon: 'kid', area: 'otros', rank: 9,
     make: () => ({ steps: unPaso('Apoyo con los niños', 45), week: 7, why: 'Ajusta la hora a tu rutina' }) },
   { key: 'ventanas', name: 'Limpiar ventanas', icon: 'window', area: 'cuartos', rank: 9,
@@ -71,8 +89,8 @@ const CATALOG = [
 ];
 
 const DEFAULT_PROFILE = {
-  adults: 2, kids: 2, babies: 0, bedrooms: 3, bathrooms: 2, levels: 2, floor: 'duro', yard: true, pets: 0,
-  dryer: 'secadora', washMin: 50, dryMin: 60,
+  adults: 2, kids: 2, babies: 0, bedrooms: 3, bathrooms: 2, levels: 2, floor: 'duro', yard: true, pets: 0, cars: 1,
+  dryer: 'secadora', washMin: 50, dryMin: 60, dishes: 'mano', dishMin: 90,
   include: ['camas', 'trastes', 'barrer', 'trapear', 'banos', 'cocina', 'ropa', 'sacudir', 'basura'],
 };
 

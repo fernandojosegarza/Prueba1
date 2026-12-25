@@ -49,3 +49,9 @@ test('los descansos quedan libres y descuentan el trabajo efectivo', () => {
   for (let i = 0; i < 14; i++) { const t = tasksFor(acts, addDays('2026-12-21', i)); schedule(t, [e]); check(t, [e]); for (const s of t.flatMap(x => x.steps)) if (s.type === 'active' && s.start != null) for (const x of p) assert.ok(s.end <= x.start || s.start >= x.end, 'nada durante el descanso'); }
   assert.ok(T.pausas({ ...e, rest2Min: 100, rest2At: '' }).some(x => x.mal));
 });
+test('lavavajillas: menos trabajo que a mano y la espera se aprovecha', () => {
+  const team = [emp('a')], con = d => recommend({ ...DEFAULT_PROFILE, include: ['trastes', 'camas', 'barrer', 'sacudir', 'banos'], dishes: d }, team), min = l => l.find(a => a.key === 'trastes').steps.reduce((s, x) => s + (x.type === 'active' ? x.min : 0), 0);
+  assert.ok(min(con('maquina')) < min(con('mano'))); assert.equal(con('mano').find(a => a.key === 'trastes').steps.length, 1);
+  const t = tasksFor(con('maquina'), '2026-12-21'); schedule(t, team); check(t, team); const w = t.find(x => x.key === 'trastes').steps[1];
+  assert.ok(t.some(x => x.key !== 'trastes' && x.steps.some(s => s.start >= w.start && s.end <= w.end)));
+});

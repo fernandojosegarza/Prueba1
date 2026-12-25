@@ -1,4 +1,4 @@
-// Genera dist/demo.html: la misma aplicación en un solo archivo, con datos de ejemplo guardados en el navegador.
+// Genera docs/index.html (GitHub Pages) y dist/demo.html: la misma aplicación en un solo archivo, con datos de ejemplo guardados en el navegador.
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 const root = path.join(import.meta.dirname, '..'), read = f => readFile(path.join(root, f), 'utf8');
@@ -11,7 +11,7 @@ const wrap = (src, name) => {
 const [css, catalog, planner, api, icons, seed, app] = await Promise.all(['public/style.css', 'core/catalog.js', 'core/planner.js', 'core/api.js', 'public/icons.js', 'scripts/demo-seed.js', 'public/app.js'].map(read));
 const js = ['const M = {};', wrap(catalog, 'catalog'), wrap(planner, 'planner'), wrap(api, 'api'), wrap(icons, 'icons'), wrap(seed, 'seed'), wrap(app, 'app'), 'M.seed.startDemo();'].join('\n').replace(/<\/script/gi, '<\\/script');
 await mkdir(path.join(root, 'dist'), { recursive: true });
-await writeFile(path.join(root, 'dist/demo.html'), `<title>Casa en orden</title>
+const page = `<title>Casa en orden</title>
 <meta name="claude:search" content="Demo de una aplicación para organizar las actividades del hogar. Un administrador contesta un cuestionario, recibe un plan recomendado y ve reportes; cada empleada ve su calendario diario, marca lo terminado y explica lo que no se pudo. Azul cobalto con mosaicos de colores por área. También: planeador de limpieza, agenda doméstica, chore tracker.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap">
@@ -23,5 +23,13 @@ await writeFile(path.join(root, 'dist/demo.html'), `<title>Casa en orden</title>
 <script>{
 ${js}
 }</script>
+`;
+await writeFile(path.join(root, 'dist/demo.html'), page);
+await mkdir(path.join(root, 'docs'), { recursive: true });
+await writeFile(path.join(root, 'docs/index.html'), `<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+${page}</html>
 `);
-console.log('dist/demo.html listo');
+console.log('docs/index.html y dist/demo.html listos');

@@ -15,7 +15,7 @@ Requiere Node.js 22.13 o más reciente. No hay dependencias que instalar.
 ```bash
 npm start        # http://localhost:3000
 npm test         # pruebas automáticas
-npm run demo     # genera dist/demo.html con datos de ejemplo
+npm run demo     # genera docs/index.html, la demo de GitHub Pages
 ```
 
 | Variable | Uso | Predeterminado |
@@ -25,7 +25,7 @@ npm run demo     # genera dist/demo.html con datos de ejemplo
 
 ## Publicar
 
-Necesita un servicio que corra Node.js, con **disco persistente** para `DB_FILE` y **HTTPS**. GitHub Pages no sirve, porque solo aloja archivos estáticos. Usa una sola instancia: los datos se mantienen en memoria y se respaldan en SQLite.
+Necesita un servicio que corra Node.js, con **disco persistente** para `DB_FILE` y **HTTPS**. GitHub Pages solo sirve para la demo (`docs/`), porque aloja archivos estáticos: ahí los datos se quedan en cada navegador. Usa una sola instancia: los datos se mantienen en memoria y se respaldan en SQLite.
 
 ## Estructura
 

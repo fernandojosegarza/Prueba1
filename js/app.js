@@ -1,5 +1,5 @@
 // Núcleo: rutas con #, eventos, actualización periódica y arranque.
-const VERSION = '3.2.0';
+const VERSION = '3.2.1';
 const S = { tab: 'hoy', date: '', days: 7 }; // estado de pantalla
 let W = null;   // cuestionario en curso
 let F = null;   // formulario del panel inferior
@@ -50,7 +50,7 @@ const A = {
   'new-once'() { if (!equipo().length) return toast('Primero agrega a alguien en Equipo'); actSheet(null, equipo(), { save: guardarTarea }); F.v.freq = { type: 'once', date: S.date < hoyLocal() ? hoyLocal() : S.date }; drawSheet(); },
   ftype(d) { F.v.freq = d.v === 'once' ? { type: 'once', date: hoyLocal() } : { type: 'weekly', days: [1], every: 1 }; drawSheet(); },
   'add-step'(d) { F.v.steps.push({ name: '', type: d.v, min: d.v === 'wait' ? 45 : 10, machine: '' }); drawSheet(); }, 'del-step'(d) { F.v.steps.splice(+d.v, 1); drawSheet(); },
-  ico(d) { F.v.icon = d.v; drawSheet(); }, quick(d) { F.text = F.text === d.v ? '' : d.v; drawSheet(); },
+  asignar(d) { F.v.employeeId = d.v; drawSheet(); }, ico(d) { F.v.icon = d.v; drawSheet(); }, quick(d) { F.text = F.text === d.v ? '' : d.v; drawSheet(); },
   remove() { if (!F.sure) { F.sure = true; return drawSheet(); } F.remove(); closeSheet(); render(); },
   'new-emp': () => empSheet(), 'edit-emp': d => empSheet(D.casa.team[d.id]), 'toggle-emp'() { F.emp.baja = F.emp.baja ? '' : hoyLocal(); drawSheet(); },
   close: () => closeSheet(), done: d => stepSheet('done', d.id, +d.i), skip: d => stepSheet('skip', d.id, +d.i),

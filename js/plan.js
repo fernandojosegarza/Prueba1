@@ -1,11 +1,10 @@
 // Planeador diario: acomoda los pasos en el horario y aprovecha los tiempos de espera.
-import { toMin } from './catalog.js';
 
-export const addDays = (date, n) => { const d = new Date(date + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
-export const weekday = date => new Date(date + 'T00:00:00Z').getUTCDay();
+const addDays = (date, n) => { const d = new Date(date + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const weekday = date => new Date(date + 'T00:00:00Z').getUTCDay();
 const weekIndex = date => Math.floor((Date.parse(date + 'T00:00:00Z') / 864e5 + 3) / 7); // semanas que inician en lunes
 
-export function occurs(a, date) {
+function occurs(a, date) {
   if (a.freq.type === 'once') return a.freq.date === date;
   return a.freq.days.includes(weekday(date)) && weekIndex(date) % (a.freq.every || 1) === (a.freq.offset || 0) % (a.freq.every || 1);
 }
@@ -61,7 +60,7 @@ function place(steps, from, win, busy, machines) {
  * tasks: tareas del día. Las que tienen `keep` conservan su horario; las demás se programan.
  * notBefore: minuto antes del cual se evita programar (para cambios hechos durante el día).
  */
-export function schedule(tasks, team, notBefore = 0) {
+function schedule(tasks, team, notBefore = 0) {
   const machines = [], busy = {};
   const spans = t => t.steps.filter(s => s.start != null);
   for (const e of team) {
@@ -89,4 +88,15 @@ export function schedule(tasks, team, notBefore = 0) {
     if (r) { b.push(...r.own); machines.push(...r.reserve); }
   }
   return tasks;
+}
+
+/** Plan de un día. Es una función pura: todos los teléfonos calculan lo mismo con los mismos datos. */
+function planDia(casa, date) {
+  if (!casa.info.lista || date < casa.info.inicio) return [];
+  const acts = Object.values(casa.acts).filter(a => !a.del && a.since <= date && (!a.until || a.until >= date) && occurs(a, date) && !casa.quitar[date + '|' + a.aid]?.on)
+    .sort((a, b) => a.aid.localeCompare(b.aid));
+  const team = Object.values(casa.team).filter(e => !e.baja || e.baja > date).sort((a, b) => a.id.localeCompare(b.id));
+  const tasks = acts.filter(a => team.some(e => e.id === a.employeeId)).map(a => ({ id: date + '|' + a.aid, aid: a.aid, date, employeeId: a.employeeId, key: a.key, name: a.name, icon: a.icon, area: a.area, rank: a.rank, after: a.after, at: a.at, notes: a.notes, overflow: false,
+    steps: a.steps.map(s => ({ ...s, start: null, end: null, status: s.type === 'active' ? 'pending' : '' })) }));
+  return schedule(tasks, team);
 }

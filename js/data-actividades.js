@@ -1,11 +1,11 @@
 // Catálogo de actividades y reglas de recomendación.
 // Cada regla recibe el perfil de la casa (p) y devuelve minutos, veces por semana y el porqué.
 
-export const AREAS = { ropa: 'Ropa', cocina: 'Cocina', pisos: 'Pisos', banos: 'Baños', cuartos: 'Recámaras', fuera: 'Exterior', otros: 'Otros' };
-export const DAY_NAMES = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+const AREAS = { ropa: 'Ropa', cocina: 'Cocina', pisos: 'Pisos', banos: 'Baños', cuartos: 'Recámaras', fuera: 'Exterior', otros: 'Otros' };
+const DAY_NAMES = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 
-export const people = p => p.adults + p.kids + p.babies;
-const rooms = p => p.bedrooms + p.levels * 2;
+const gente = p => p.adults + p.kids + p.babies;
+const cuartosDe = p => p.bedrooms + p.levels * 2;
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 function laundrySteps(p, first = 'Meter la ropa a lavar', last = 'Doblar y guardar', firstMin = 10) {
@@ -18,70 +18,70 @@ function laundrySteps(p, first = 'Meter la ropa a lavar', last = 'Doblar y guard
     { name: last, type: 'active', min: 20 },
   ];
 }
-const one = (name, min) => [{ name, type: 'active', min: Math.round(min / 5) * 5 }];
+const unPaso = (name, min) => [{ name, type: 'active', min: Math.round(min / 5) * 5 }];
 
 // Una carga por persona a la semana; los bebés cuentan doble.
-export const laundryLoads = p => Math.max(1, Math.ceil(p.adults + p.kids * 1.25 + p.babies * 2));
+const laundryLoads = p => Math.max(1, Math.ceil(p.adults + p.kids * 1.25 + p.babies * 2));
 
-export const CATALOG = [
+const CATALOG = [
   { key: 'desayuno', name: 'Preparar desayuno', icon: 'sun', area: 'cocina', rank: 0,
-    make: p => ({ steps: one('Preparar desayuno', 20 + 3 * people(p)), week: 7, why: `Para ${plural(people(p), 'persona', 'personas')}` }) },
+    make: p => ({ steps: unPaso('Preparar desayuno', 20 + 3 * gente(p)), week: 7, why: `Para ${plural(gente(p), 'persona', 'personas')}` }) },
   { key: 'camas', name: 'Tender camas', icon: 'bed', area: 'cuartos', rank: 1,
-    make: p => ({ steps: one('Tender camas', 5 + 5 * p.bedrooms), week: 7, why: plural(p.bedrooms, 'recámara', 'recámaras') }) },
+    make: p => ({ steps: unPaso('Tender camas', 5 + 5 * p.bedrooms), week: 7, why: plural(p.bedrooms, 'recámara', 'recámaras') }) },
   { key: 'trastes', name: 'Lavar trastes', icon: 'plate', area: 'cocina', rank: 2,
-    make: p => ({ steps: one('Lavar trastes', Math.min(50, 15 + 5 * people(p))), week: 7, why: `Son ${plural(people(p), 'persona', 'personas')} en casa` }) },
+    make: p => ({ steps: unPaso('Lavar trastes', Math.min(50, 15 + 5 * gente(p))), week: 7, why: `Son ${plural(gente(p), 'persona', 'personas')} en casa` }) },
   { key: 'mascotas', name: 'Limpiar área de mascotas', icon: 'paw', area: 'fuera', rank: 3,
-    make: p => ({ steps: one('Limpiar área de mascotas', 10 + 5 * Math.max(1, p.pets)), week: 7, why: p.pets ? plural(p.pets, 'mascota', 'mascotas') : 'A diario por higiene' }) },
+    make: p => ({ steps: unPaso('Limpiar área de mascotas', 10 + 5 * Math.max(1, p.pets)), week: 7, why: p.pets ? plural(p.pets, 'mascota', 'mascotas') : 'A diario por higiene' }) },
   { key: 'sacudir', name: 'Sacudir muebles', icon: 'duster', area: 'cuartos', rank: 4,
-    make: p => ({ steps: one('Sacudir muebles', 10 + 6 * p.bedrooms), week: 2, why: 'Dos veces por semana controla el polvo' }) },
+    make: p => ({ steps: unPaso('Sacudir muebles', 10 + 6 * p.bedrooms), week: 2, why: 'Dos veces por semana controla el polvo' }) },
   { key: 'barrer', name: 'Barrer', icon: 'broom', area: 'pisos', rank: 5, after: ['sacudir'],
-    make: p => ({ steps: one('Barrer', 5 + 4 * rooms(p)), week: p.pets || p.kids + p.babies ? 7 : 3, why: p.pets ? 'Diario, por las mascotas' : p.kids + p.babies ? 'Diario, por los niños' : 'Casa sin niños ni mascotas' }) },
+    make: p => ({ steps: unPaso('Barrer', 5 + 4 * cuartosDe(p)), week: p.pets || p.kids + p.babies ? 7 : 3, why: p.pets ? 'Diario, por las mascotas' : p.kids + p.babies ? 'Diario, por los niños' : 'Casa sin niños ni mascotas' }) },
   { key: 'aspirar', name: 'Aspirar alfombras', icon: 'vacuum', area: 'pisos', rank: 5, after: ['sacudir'],
-    make: p => ({ steps: one('Aspirar alfombras', 10 + 5 * p.bedrooms), week: p.pets ? 3 : 2, why: p.pets ? 'Las mascotas sueltan pelo' : 'Dos veces por semana basta' }) },
+    make: p => ({ steps: unPaso('Aspirar alfombras', 10 + 5 * p.bedrooms), week: p.pets ? 3 : 2, why: p.pets ? 'Las mascotas sueltan pelo' : 'Dos veces por semana basta' }) },
   { key: 'trapear', name: 'Trapear pisos', icon: 'mop', area: 'pisos', rank: 6, after: ['barrer', 'aspirar'],
-    make: p => { const n = 2 + (p.pets ? 1 : 0) + (p.kids + p.babies ? 1 : 0); return { steps: one('Trapear pisos', 10 + 5 * rooms(p)), week: n, why: n > 2 ? 'Más seguido por niños o mascotas' : 'Dos veces por semana basta' }; } },
+    make: p => { const n = 2 + (p.pets ? 1 : 0) + (p.kids + p.babies ? 1 : 0); return { steps: unPaso('Trapear pisos', 10 + 5 * cuartosDe(p)), week: n, why: n > 2 ? 'Más seguido por niños o mascotas' : 'Dos veces por semana basta' }; } },
   { key: 'banos', name: 'Lavar baños', icon: 'toilet', area: 'banos', rank: 7,
-    make: p => ({ steps: one('Lavar baños', 20 * p.bathrooms), week: people(p) >= 4 ? 3 : 2, why: `${plural(p.bathrooms, 'baño', 'baños')} para ${plural(people(p), 'persona', 'personas')}` }) },
+    make: p => ({ steps: unPaso('Lavar baños', 20 * p.bathrooms), week: gente(p) >= 4 ? 3 : 2, why: `${plural(p.bathrooms, 'baño', 'baños')} para ${plural(gente(p), 'persona', 'personas')}` }) },
   { key: 'cocina', name: 'Limpiar cocina', icon: 'stove', area: 'cocina', rank: 8, after: ['comida'],
-    make: () => ({ steps: one('Limpiar cocina', 25), week: 7, why: 'Estufa, barra y tarja a diario' }) },
+    make: () => ({ steps: unPaso('Limpiar cocina', 25), week: 7, why: 'Estufa, barra y tarja a diario' }) },
   { key: 'comida', name: 'Preparar comida', icon: 'pot', area: 'cocina', rank: 7, at: '12:00',
-    make: p => ({ steps: one('Preparar comida', 60 + 5 * people(p)), week: 7, why: `Para ${plural(people(p), 'persona', 'personas')}` }) },
+    make: p => ({ steps: unPaso('Preparar comida', 60 + 5 * gente(p)), week: 7, why: `Para ${plural(gente(p), 'persona', 'personas')}` }) },
   { key: 'ropa', name: 'Lavar ropa', icon: 'washer', area: 'ropa', rank: 0,
-    make: p => { const n = laundryLoads(p); return { steps: laundrySteps(p), week: n, multi: true, why: `${plural(n, 'carga', 'cargas')} por semana para ${plural(people(p), 'persona', 'personas')}` }; } },
+    make: p => { const n = laundryLoads(p); return { steps: laundrySteps(p), week: n, multi: true, why: `${plural(n, 'carga', 'cargas')} por semana para ${plural(gente(p), 'persona', 'personas')}` }; } },
   { key: 'sabanas', name: 'Cambiar y lavar sábanas', icon: 'sheet', area: 'ropa', rank: 0,
     make: p => ({ steps: laundrySteps(p, 'Quitar sábanas y meter a lavar', 'Doblar y guardar', 5 + 5 * p.bedrooms), week: 1, why: 'Una vez por semana' }) },
   { key: 'toallas', name: 'Lavar toallas', icon: 'towel', area: 'ropa', rank: 0,
-    make: p => ({ steps: laundrySteps(p, 'Juntar toallas y meter a lavar'), week: people(p) >= 5 ? 2 : 1, why: people(p) >= 5 ? 'Dos veces, por ser 5 o más' : 'Una vez por semana' }) },
+    make: p => ({ steps: laundrySteps(p, 'Juntar toallas y meter a lavar'), week: gente(p) >= 5 ? 2 : 1, why: gente(p) >= 5 ? 'Dos veces, por ser 5 o más' : 'Una vez por semana' }) },
   { key: 'planchar', name: 'Planchar', icon: 'iron', area: 'ropa', rank: 9,
-    make: p => ({ steps: one('Planchar', Math.min(90, 20 + 12 * people(p))), week: people(p) >= 4 ? 2 : 1, why: `Ropa de ${plural(people(p), 'persona', 'personas')}` }) },
+    make: p => ({ steps: unPaso('Planchar', Math.min(90, 20 + 12 * gente(p))), week: gente(p) >= 4 ? 2 : 1, why: `Ropa de ${plural(gente(p), 'persona', 'personas')}` }) },
   { key: 'basura', name: 'Sacar la basura', icon: 'trash', area: 'otros', rank: 10,
-    make: () => ({ steps: one('Sacar la basura', 10), week: 3, why: 'Ajusta los días a tu ruta de recolección' }) },
+    make: () => ({ steps: unPaso('Sacar la basura', 10), week: 3, why: 'Ajusta los días a tu ruta de recolección' }) },
   { key: 'super', name: 'Ir al súper', icon: 'cart', area: 'otros', rank: 9,
-    make: () => ({ steps: one('Ir al súper', 75), week: 1, why: 'Una compra grande por semana' }) },
+    make: () => ({ steps: unPaso('Ir al súper', 75), week: 1, why: 'Una compra grande por semana' }) },
   { key: 'patio', name: 'Barrer patio y regar plantas', icon: 'plant', area: 'fuera', rank: 3,
-    make: () => ({ steps: one('Barrer patio y regar plantas', 30), week: 3, why: 'Tres veces por semana' }) },
+    make: () => ({ steps: unPaso('Barrer patio y regar plantas', 30), week: 3, why: 'Tres veces por semana' }) },
   { key: 'ninos', name: 'Apoyo con los niños', icon: 'kid', area: 'otros', rank: 9,
-    make: () => ({ steps: one('Apoyo con los niños', 45), week: 7, why: 'Ajusta la hora a tu rutina' }) },
+    make: () => ({ steps: unPaso('Apoyo con los niños', 45), week: 7, why: 'Ajusta la hora a tu rutina' }) },
   { key: 'ventanas', name: 'Limpiar ventanas', icon: 'window', area: 'cuartos', rank: 9,
-    make: p => ({ steps: one('Limpiar ventanas', 15 + 8 * p.bedrooms), week: 1, every: 2, why: 'Cada dos semanas' }) },
+    make: p => ({ steps: unPaso('Limpiar ventanas', 15 + 8 * p.bedrooms), week: 1, every: 2, why: 'Cada dos semanas' }) },
   { key: 'refri', name: 'Limpiar refrigerador', icon: 'fridge', area: 'cocina', rank: 9,
-    make: () => ({ steps: one('Limpiar refrigerador', 40), week: 1, every: 2, why: 'Cada dos semanas' }) },
+    make: () => ({ steps: unPaso('Limpiar refrigerador', 40), week: 1, every: 2, why: 'Cada dos semanas' }) },
   { key: 'closets', name: 'Ordenar clósets y alacena', icon: 'closet', area: 'cuartos', rank: 9,
-    make: () => ({ steps: one('Ordenar clósets y alacena', 45), week: 1, every: 4, why: 'Una vez al mes' }) },
+    make: () => ({ steps: unPaso('Ordenar clósets y alacena', 45), week: 1, every: 4, why: 'Una vez al mes' }) },
 ];
 
-export const DEFAULT_PROFILE = {
+const DEFAULT_PROFILE = {
   adults: 2, kids: 2, babies: 0, bedrooms: 3, bathrooms: 2, levels: 2, floor: 'duro', yard: true, pets: 0,
   dryer: 'secadora', washMin: 50, dryMin: 60,
   include: ['camas', 'trastes', 'barrer', 'trapear', 'banos', 'cocina', 'ropa', 'sacudir', 'basura'],
 };
 
-export function toMin(hhmm) { const [h, m] = String(hhmm).split(':').map(Number); return h * 60 + m; }
-export const capacity = e => Math.max(0, toMin(e.end) - toMin(e.start) - (e.lunchMin || 0));
-export const activeMin = steps => steps.reduce((s, x) => s + (x.type === 'active' ? x.min : 0), 0);
+function toMin(hhmm) { const [h, m] = String(hhmm).split(':').map(Number); return h * 60 + m; }
+const capacity = e => Math.max(0, toMin(e.end) - toMin(e.start) - (e.lunchMin || 0));
+const activeMin = steps => steps.reduce((s, x) => s + (x.type === 'active' ? x.min : 0), 0);
 
 // Carga promedio (minutos activos) por empleado y día de la semana.
-export function weekLoad(activities, team) {
+function weekLoad(activities, team) {
   const out = {};
   for (const e of team) out[e.id] = Array(7).fill(0);
   for (const a of activities) {
@@ -91,7 +91,7 @@ export function weekLoad(activities, team) {
   return out;
 }
 
-export function recommend(profile, team) {
+function recommend(profile, team) {
   const list = [], load = {}, offsets = {};
   for (const e of team) load[e.id] = Array(7).fill(0);
   const ratio = (e, d) => load[e.id][d] / Math.max(1, capacity(e));

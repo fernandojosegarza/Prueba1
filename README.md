@@ -1,43 +1,35 @@
-# Casa en orden (beta)
+# Casa en orden
 
-Aplicación web para planear y dar seguimiento a las actividades del hogar.
+App web instalable (PWA) para organizar las tareas de la casa.
 
-**Administrador:** contesta un cuestionario, recibe un plan recomendado, lo edita y ve reportes de lo hecho, lo pendiente, los tiempos y los comentarios. Puede tener varias personas en su equipo.
+**App:** https://fernandojosegarza.github.io/Prueba1/
 
-**Empleada:** entra con usuario y PIN, ve sus actividades de hoy, de 3 días antes y de 3 días después, marca lo terminado, registra cuánto tardó y explica lo que no se pudo.
+- **Administrador:** cuestionario, plan recomendado, calendario, tareas hechas, reportes y equipo.
+- **Empleada:** ve sus tareas 3 días antes y 3 después, marca lo terminado, cuánto tardó y por qué algo no se pudo.
+- **Tiempos de espera:** mientras la lavadora trabaja se programan otras tareas y luego el regreso por la ropa.
 
-**Tiempos de espera:** mientras la lavadora o la secadora trabajan, el planeador programa otras actividades y después el regreso por la ropa. No encima dos cargas en la misma máquina.
+HTML, CSS y JavaScript planos: sin dependencias, compilación ni servidor.
 
-## Correr
+## Dónde están los datos
 
-Requiere Node.js 22.13 o más reciente. No hay dependencias que instalar.
+En cada teléfono (localStorage) y, si se conecta, en **otro repositorio privado** de GitHub (`casa-datos`). La app se actualiza cada 20 segundos mientras está abierta y funciona sin internet; los cambios se envían al recuperar la señal.
 
-```bash
-npm start        # http://localhost:3000
-npm test         # pruebas automáticas
-npm run demo     # genera docs/index.html, la demo de GitHub Pages
-```
+La clave de GitHub **nunca va en este repositorio**. Se guarda en cada teléfono y viaja en el enlace de invitación. Debe ser una clave *fine-grained* con acceso solo a `casa-datos` y permiso *Contents: Read and write*.
 
-| Variable | Uso | Predeterminado |
-|---|---|---|
-| `PORT` | Puerto | `3000` |
-| `DB_FILE` | Archivo SQLite | `data/casa.db` |
+Quien tenga una invitación puede leer y cambiar todos los datos de la casa: los portales separan pantallas, no son una barrera de seguridad. Si alguien se va, borra la clave en GitHub, crea otra y vuelve a invitar.
 
-## Publicar
+## Archivos
 
-Necesita un servicio que corra Node.js, con **disco persistente** para `DB_FILE` y **HTTPS**. GitHub Pages solo sirve para la demo (`docs/`), porque aloja archivos estáticos: ahí los datos se quedan en cada navegador. Usa una sola instancia: los datos se mantienen en memoria y se respaldan en SQLite.
+- `index.html`: carcasa. `css/estilo.css`: diseño, temas claro y oscuro
+- `js/app.js`: rutas, eventos y arranque. `js/v-*.js`: una sección por archivo. `js/hojas.js`: formularios
+- `js/data-actividades.js`: catálogo y reglas de recomendación. Los tiempos son estimaciones propias, editables en la app
+- `js/plan.js`: acomodo del día. `js/sync.js`: datos y sincronización
+- `sw.js`, `manifest.webmanifest`, `icons/`, `fonts/`: instalación y uso sin internet
 
-## Estructura
+## Al publicar una versión
 
-- `core/catalog.js`: actividades y reglas de recomendación
-- `core/planner.js`: acomodo del día y tiempos de espera
-- `core/api.js`: reglas de negocio y permisos
-- `server.js`: HTTP, sesiones y base de datos
-- `public/`: interfaz
+1. Sube el número en `sw.js`, en `VERSION` de `js/app.js` y en los `?v=` de `index.html`.
+2. Antes de un cambio grande, respalda en una rama.
+3. Corre `node --test tests/*.test.mjs` y revisa en 360 px, 390 px y escritorio, en ambos temas y sin conexión.
 
-## Límites de la beta
-
-- No hay recuperación de contraseña del administrador ni verificación de correo.
-- No envía notificaciones.
-- El registro de administradores está abierto a quien tenga la dirección. Cada casa solo ve sus propios datos.
-- El calendario se planea con 7 días de anticipación y no se reacomoda solo si alguien se atrasa.
+La versión anterior, con servidor Node.js, está en la rama `respaldo-servidor`.

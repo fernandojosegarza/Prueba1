@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { recommend, DEFAULT_PROFILE, CATALOG } from '../core/catalog.js';
-import { schedule, occurs, addDays } from '../core/planner.js';
+import { telefono } from './cargar.mjs';
+const { recommend, DEFAULT_PROFILE, CATALOG, schedule, occurs, addDays } = telefono();
 
 const emp = (id, o = {}) => ({ id, name: id, days: [1, 2, 3, 4, 5, 6], start: '08:00', end: '16:00', lunchStart: '14:00', lunchMin: 30, ...o });
 const all = { ...DEFAULT_PROFILE, pets: 1, include: CATALOG.map(c => c.key) };

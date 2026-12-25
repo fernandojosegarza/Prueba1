@@ -1,6 +1,2 @@
 node_modules/
-data/
-dist/
 .env
-*.db
-*.db-*

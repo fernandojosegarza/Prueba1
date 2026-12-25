@@ -8,13 +8,24 @@ let W = null;   // cuestionario en curso
 let F = null;   // formulario del panel inferior
 
 // ---------- Utilidades ----------
+// En GitHub Pages la API vive en otro dominio (REMOTE) y la sesión viaja en un encabezado.
+const REMOTE = globalThis.API_URL || '';
+let memToken = '';
+function token(v) {
+  try { if (v === undefined) return localStorage.getItem('casa-sesion') || memToken; memToken = v; localStorage.setItem('casa-sesion', v); } catch { /* sin almacenamiento: la sesión dura hasta cerrar */ }
+  return memToken;
+}
 async function call(method, path, body) {
   if (globalThis.DEMO) return globalThis.DEMO.call(method, path, body);
-  let r; try { r = await fetch('/api' + path, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body && JSON.stringify(body) }); }
+  const head = body ? { 'Content-Type': 'application/json' } : {}, tk = REMOTE && token();
+  if (tk) head.Authorization = `Bearer ${tk}`;
+  let r; try { r = await fetch((REMOTE || '/api') + path, { method, headers: head, body: body && JSON.stringify(body) }); }
   catch { throw new Error('Sin conexión. Revisa tu internet.'); }
   const d = await r.json().catch(() => ({}));
   if (r.status === 401 && S.me) { S.me = null; closeSheet(); showAuth(); }
   if (!r.ok) throw new Error(d.error || 'Algo falló');
+  if (REMOTE && d.token) token(d.token);
+  if (REMOTE && path === '/logout') token('');
   return d;
 }
 const clock = m => { m = Math.round(m); const h = Math.floor(m / 60) % 24; return `${h % 12 || 12}:${String(m % 60).padStart(2, '0')}`; };

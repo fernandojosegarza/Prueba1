@@ -1,0 +1,13 @@
+{
+  "name": "casa-en-orden",
+  "version": "0.1.0",
+  "description": "Planeación y seguimiento de actividades del hogar, con portal de administrador y de empleada.",
+  "type": "module",
+  "private": true,
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/*.test.js",
+    "demo": "node scripts/build-demo.js"
+  }
+}

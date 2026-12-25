@@ -1,0 +1,92 @@
+// Planeador diario: acomoda los pasos en el horario y aprovecha los tiempos de espera.
+import { toMin } from './catalog.js';
+
+export const addDays = (date, n) => { const d = new Date(date + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+export const weekday = date => new Date(date + 'T00:00:00Z').getUTCDay();
+const weekIndex = date => Math.floor((Date.parse(date + 'T00:00:00Z') / 864e5 + 3) / 7); // semanas que inician en lunes
+
+export function occurs(a, date) {
+  if (a.freq.type === 'once') return a.freq.date === date;
+  return a.freq.days.includes(weekday(date)) && weekIndex(date) % (a.freq.every || 1) === (a.freq.offset || 0) % (a.freq.every || 1);
+}
+
+const clash = (list, s, e) => list.find(b => s < b.end && e > b.start);
+
+function firstGap(busy, from, dur, limit) {
+  let s = from, c;
+  while (s + dur <= limit) {
+    c = clash(busy, s, s + dur);
+    if (!c) return s;
+    s = c.end;
+  }
+  return -1;
+}
+
+// Intenta colocar la cadena completa iniciando en `s`.
+function tryChain(steps, s, win, busy, machines) {
+  let t = s, slack = 0;
+  const own = [], out = [], reserve = [];
+  for (let i = 0; i < steps.length; i++) {
+    const st = steps[i];
+    if (st.type === 'wait') { out.push({ start: t, end: t + st.min }); t += st.min; continue; }
+    const g = firstGap([...busy, ...own].sort((a, b) => a.start - b.start), t, st.min, win.end);
+    if (g < 0 || (i === 0 && g !== s)) return null;
+    slack += i ? g - t : 0;
+    own.push({ start: g, end: g + st.min }); out.push({ start: g, end: g + st.min });
+    t = g + st.min;
+  }
+  // Una máquina queda ocupada desde que se carga hasta que se vacía.
+  for (let i = 0; i < steps.length; i++) {
+    const m = steps[i].type === 'wait' && steps[i].machine;
+    if (!m) continue;
+    const r = { m, start: (out[i - 1] || out[i]).start, end: (out[i + 1] || out[i]).end };
+    if (clash(machines.filter(x => x.m === m), r.start, r.end)) return null;
+    reserve.push(r);
+  }
+  return { out, own, reserve, slack };
+}
+
+function place(steps, from, win, busy, machines) {
+  let best = null;
+  for (let s = Math.ceil(from / 5) * 5; s < win.end; s += 5) {
+    const r = tryChain(steps, s, win, busy, machines);
+    if (!r) continue;
+    if (r.slack <= 15) return r;
+    if (!best || r.slack < best.slack) best = r;
+  }
+  return best;
+}
+
+/**
+ * tasks: tareas del día. Las que tienen `keep` conservan su horario; las demás se programan.
+ * notBefore: minuto antes del cual se evita programar (para cambios hechos durante el día).
+ */
+export function schedule(tasks, team, notBefore = 0) {
+  const machines = [], busy = {};
+  const spans = t => t.steps.filter(s => s.start != null);
+  for (const e of team) {
+    busy[e.id] = [];
+    if (e.lunchMin) busy[e.id].push({ start: toMin(e.lunchStart), end: toMin(e.lunchStart) + e.lunchMin });
+  }
+  for (const t of tasks) if (t.keep && busy[t.employeeId]) {
+    for (const s of spans(t)) if (s.type === 'active') busy[t.employeeId].push(s);
+    t.steps.forEach((s, i) => { if (s.type === 'wait' && s.machine && s.start != null) machines.push({ m: s.machine, start: (t.steps[i - 1] || s).start, end: (t.steps[i + 1] || s).end }); });
+  }
+  const chain = t => t.steps.some(s => s.type === 'wait');
+  const order = t => (t.at ? 0 : chain(t) ? 1 : 2);
+  const todo = tasks.filter(t => !t.keep).sort((a, b) => order(a) - order(b) || (a.rank ?? 9) - (b.rank ?? 9) || a.name.localeCompare(b.name));
+  for (const t of todo) {
+    const e = team.find(x => x.id === t.employeeId);
+    if (!e) continue;
+    const win = { start: toMin(e.start), end: toMin(e.end) };
+    const deps = tasks.filter(x => x !== t && x.employeeId === e.id && (t.after || []).includes(x.key)).flatMap(spans).map(s => s.end);
+    const base = Math.max(win.start, notBefore, ...deps);
+    const wish = t.at && toMin(t.at) >= win.start ? Math.max(base, toMin(t.at)) : base;
+    const b = busy[e.id];
+    const r = place(t.steps, wish, win, b, machines) || (wish !== base && place(t.steps, base, win, b, machines)) || (notBefore && place(t.steps, win.start, win, b, machines)) || null;
+    t.overflow = !r;
+    t.steps.forEach((s, i) => { s.start = r ? r.out[i].start : null; s.end = r ? r.out[i].end : null; });
+    if (r) { b.push(...r.own); machines.push(...r.reserve); }
+  }
+  return tasks;
+}

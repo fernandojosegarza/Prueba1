@@ -100,3 +100,35 @@ function planDia(casa, date) {
     steps: a.steps.map(s => ({ ...s, start: null, end: null, status: s.type === 'active' ? 'pending' : '' })) }));
   return schedule(tasks, team);
 }
+
+/**
+ * Reacomoda lo pendiente de una persona cuando algo se pospone.
+ * Lo pospuesto se coloca primero, en cuanto se cumpla su nueva espera; lo demás se recorre a los huecos.
+ * minDe convierte una hora ISO a minutos del día. Devuelve { idTarea: [[inicio, fin] por paso] }.
+ */
+function reacomodar(tasks, e, desde, minDe) {
+  const win = { start: toMin(e.start), end: toMin(e.end) }, busy = pausas(e).map(p => ({ start: p.start, end: p.end })), machines = [], horas = {}, filas = [];
+  for (const t of tasks) {
+    if (t.employeeId !== e.id) { t.steps.forEach((s, i) => { if (s.type === 'wait' && s.machine && s.start != null) machines.push({ m: s.machine, start: (t.steps[i - 1] || s).start, end: (t.steps[i + 1] || s).end }); }); continue; }
+    if (t.steps.some(s => s.status === 'skipped')) continue;
+    const i0 = t.steps.findIndex(s => s.type === 'active' && s.status === 'pending'); if (i0 < 0) continue;
+    const w = t.steps[i0 - 1], antes = t.steps[i0 - 2], espera = w?.type === 'wait' && antes?.doneAt;
+    const listo = espera ? Math.max(desde, w.espera ? minDe(w.espera.hasta) : minDe(antes.doneAt) + w.min) : desde;
+    filas.push({ t, i0, w: espera ? w : null, listo, pospuesta: !!(espera && w.espera), orden: espera ? 0 : t.steps[i0].startedAt ? 1 : t.at ? 2 : 3, ini: t.steps[i0].start ?? 9999 });
+  }
+  if (desde >= win.end) { // fuera de horario: solo se mueve lo pospuesto
+    for (const f of filas) if (f.pospuesta) horas[f.t.id] = f.t.steps.map((s, i) => i === f.i0 ? [f.listo, f.listo + s.min] : [s.start, s.end]);
+    return horas;
+  }
+  filas.sort((a, b) => a.orden - b.orden || (a.orden ? a.ini - b.ini : a.listo - b.listo));
+  const fin = {}; // hora en que termina cada tarea, para respetar el orden (barrer antes que trapear)
+  for (const f of filas) {
+    const pasos = f.t.steps.slice(f.i0), previas = Math.max(0, ...(f.t.after || []).map(k => fin[k] || 0));
+    const from = Math.max(f.listo, previas, f.orden === 2 ? toMin(f.t.at) : 0), r = place(pasos, from, win, busy, machines);
+    horas[f.t.id] = f.t.steps.map((s, i) => i < f.i0 ? [s.start, s.end] : r ? [r.out[i - f.i0].start, r.out[i - f.i0].end] : [null, null]);
+    if (!r) continue;
+    busy.push(...r.own); machines.push(...r.reserve); fin[f.t.key] = r.out.at(-1).end;
+    if (f.w?.machine) machines.push({ m: f.w.machine, start: desde, end: r.out[0].end });
+  }
+  return horas;
+}

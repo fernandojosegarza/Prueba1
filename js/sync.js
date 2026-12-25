@@ -103,6 +103,8 @@ function leerInvitacion(txt) {
 }
 
 // ---------- Operaciones ----------
+const motivoEspera = w => w.machine === 'lavadora' ? 'Aún no termina' : w.machine === 'secadora' || /sec(a|á)/i.test(w.name) ? 'Aún está húmeda' : 'Aún no está lista';
+const finEspera = (w, previo) => w.espera ? Date.parse(w.espera.hasta) : Date.parse(previo.doneAt) + w.min * 6e4;
 const nuevoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const VENTANA = 3; // días antes y después que puede cambiar la empleada
 const equipo = todas => Object.values(D.casa.team).filter(e => todas || !e.baja).sort((a, b) => a.color - b.color);
@@ -115,9 +117,11 @@ let cache = { rev: -1 };
 function tareas(date) {
   if (cache.rev !== D.rev) cache = { rev: D.rev };
   if (cache[date]) return cache[date];
-  const hechas = {}; for (const p in D.avance) if (p.slice(-12, -5) === date.slice(0, 7)) for (const k in D.avance[p]) if (k.startsWith(date)) { const r = D.avance[p][k]; if (!hechas[k] || r.t > hechas[k].t) hechas[k] = r; }
+  const hechas = {}; for (const p in D.avance) if (p.slice(-12, -5) === date.slice(0, 7)) for (const k in D.avance[p]) if (k.startsWith(date) && !k.endsWith('~plan')) { const r = D.avance[p][k]; if (!hechas[k] || r.t > hechas[k].t) hechas[k] = r; }
   const out = planDia(D.casa, date).map(t => { const r = hechas[t.id]; delete hechas[t.id]; return r && !r.libre ? { ...t, ...r.tarea } : t; });
   for (const r of Object.values(hechas)) if (!r.libre) out.push(r.tarea); // hecha antes de que cambiara el plan
+  // Horarios recorridos por algo pospuesto
+  for (const p in D.avance) { const h = D.avance[p][date + '|~plan']?.horas; if (h) for (let i = 0; i < out.length; i++) { const x = h[out[i].id]; if (x?.length === out[i].steps.length) { const steps = out[i].steps.map((s, j) => s.status === 'done' || s.status === 'skipped' ? s : { ...s, start: x[j][0], end: x[j][1] }); out[i] = { ...out[i], steps, overflow: steps.some(s => s.type === 'active' && s.status === 'pending' && s.start == null) }; } } }
   return (cache[date] = out.map(t => ({ ...t, status: estadoDe(t) })));
 }
 function marcar(id, i, accion, datos = {}, cuando = Date.now()) {
@@ -129,10 +133,27 @@ function marcar(id, i, accion, datos = {}, cuando = Date.now()) {
   if (accion === 'start') s.startedAt = ts;
   else if (accion === 'done') { Object.assign(s, { status: 'done', doneAt: ts, realMin: datos.realMin, issue: (datos.issue || '').trim().slice(0, 500) }); delete s.reason; }
   else if (accion === 'skip') { const reason = (datos.reason || '').trim().slice(0, 500); if (!reason) throw new Error('Elige o escribe un motivo.'); for (const x of desde) { Object.assign(x, { status: 'skipped', doneAt: ts, reason }); delete x.realMin; delete x.issue; } }
-  else for (const x of desde) { x.status = 'pending'; for (const k of ['startedAt', 'doneAt', 'realMin', 'issue', 'reason']) delete x[k]; }
+  else { for (const x of t.steps.slice(i)) delete x.espera; for (const x of desde) { x.status = 'pending'; for (const k of ['startedAt', 'doneAt', 'realMin', 'issue', 'reason']) delete x[k]; } }
   t.status = estadoDe(t);
   const p = rutaAvance(t.employeeId, date), { status, ...tarea } = t;
   D.avance[p] = { ...D.avance[p], [id]: { t: ahora(), tarea, ...(status === 'pending' && { libre: true }) } };
+  cambio(p);
+}
+const minutoDe = iso => { const d = new Date(iso); return d.getHours() * 60 + d.getMinutes(); };
+/** Calcula cómo queda el día si el paso `i` se pospone `min` minutos. No guarda nada. */
+function verPosponer(id, i, min, cuando = Date.now()) {
+  const date = id.slice(0, 10), tasks = structuredClone(tareas(date)), t = tasks.find(x => x.id === id), w = t.steps[i - 1];
+  if (date !== hoyLocal()) throw new Error('Solo puedes posponer lo de hoy.');
+  if (w?.type !== 'wait' || t.steps[i].status !== 'pending' || t.steps[i - 2]?.status !== 'done') throw new Error('Ese paso no se puede posponer.');
+  const antes = Object.fromEntries(tasks.map(x => [x.id, x.steps.map(s => s.start)]));
+  w.espera = { hasta: new Date(cuando + min * 6e4).toISOString(), veces: (w.espera?.veces || 0) + 1, total: (w.espera?.total || 0) + min }; delete t.steps[i].startedAt;
+  const horas = reacomodar(tasks, D.casa.team[t.employeeId], minutoDe(new Date(cuando).toISOString()), minutoDe);
+  const movidas = tasks.filter(x => x.id !== id && horas[x.id]).map(x => { const j = x.steps.findIndex(s => s.type === 'active' && s.status === 'pending'); return { name: x.steps.length > 1 ? x.steps[j].name : x.name, de: antes[x.id][j], a: horas[x.id][j][0] }; }).filter(m => m.de !== m.a).sort((x, y) => (x.a ?? 9999) - (y.a ?? 9999));
+  return { t, horas, tarde: (horas[id]?.[i][0] ?? 0) - minutoDe(w.espera.hasta) > 5, regreso: horas[id]?.[i][0] ?? null, movidas };
+}
+function posponer(id, i, min, cuando = Date.now()) {
+  const { t, horas } = verPosponer(id, i, min, cuando), date = id.slice(0, 10), p = rutaAvance(t.employeeId, date), { status, ...tarea } = t;
+  D.avance[p] = { ...D.avance[p], [id]: { t: ahora(), tarea }, [date + '|~plan']: { t: ahora(), horas } };
   cambio(p);
 }
 function guardarActividad(v) {
@@ -182,7 +203,7 @@ function crearPlan(nombre, perfil, team, acts) {
 function reporte(from, to) {
   const ts = [], days = []; for (let d = from; d <= to; d = addDays(d, 1)) { const l = tareas(d); ts.push(...l); days.push({ date: d, ...suma(l) }); }
   const quien = id => D.casa.team[id]?.name || '', por = {}; for (const t of ts) (por[t.aid] ||= []).push(t);
-  const comments = []; for (const t of ts) { let v = ''; for (const s of t.steps) { const text = s.reason || s.issue; if (!text || (s.reason && s.reason === v)) continue; v = s.reason || ''; comments.push({ date: t.date, who: quien(t.employeeId), task: t.name, icon: t.icon, area: t.area, kind: s.reason ? 'reason' : 'issue', text }); } }
+  const comments = []; for (const t of ts) { let v = ''; for (const s of t.steps) { if (s.espera) comments.push({ date: t.date, who: quien(t.employeeId), task: t.name, icon: t.icon, area: t.area, kind: 'snooze', text: `${motivoEspera(s)}. Se pospuso ${s.espera.veces === 1 ? 'una vez' : s.espera.veces + ' veces'}, ${s.espera.total} min en total` }); const text = s.reason || s.issue; if (!text || (s.reason && s.reason === v)) continue; v = s.reason || ''; comments.push({ date: t.date, who: quien(t.employeeId), task: t.name, icon: t.icon, area: t.area, kind: s.reason ? 'reason' : 'issue', text }); } }
   return { from, to, total: suma(ts), days, comments: comments.reverse(), people: equipo(true).map(e => ({ ...e, ...suma(ts.filter(t => t.employeeId === e.id)) })).filter(e => e.total), activities: Object.values(por).map(l => ({ name: l[0].name, icon: l[0].icon, area: l[0].area, ...suma(l) })), tasks: ts };
 }
 function suma(l) {

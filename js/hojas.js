@@ -36,3 +36,12 @@ function empSheet(e) {
   openSheet({ title: e ? e.name : 'Nueva persona', emp: v, body: () => `${empFields(v, 0)}${e && !v.baja ? `<button type="button" class="btn full" data-a="reemplazar" data-id="${esc(e.id)}">${icon('team', 20)}Pasar su perfil a otra persona</button>` : ''}${e ? `<button type="button" class="btn ${v.baja ? '' : 'bad'} full" data-a="toggle-emp">${v.baja ? 'Volver a activar' : 'Ya no trabaja aquí'}</button>` : '<p class="sm dim">Después asígnale actividades en la sección Tareas.</p>'}<button class="btn main full">Guardar</button>`,
     save: () => { guardarPersona(v); toast('Guardado'); } });
 }
+function hojaPosponer(id, i) {
+  const t = tareas(id.slice(0, 10)).find(x => x.id === id), w = t.steps[i - 1];
+  openSheet({ title: motivoEspera(w), min: 30, body: () => {
+    const v = verPosponer(id, i, F.min), m = v.movidas;
+    return `<h3>¿En cuánto tiempo regresas a revisar?</h3><div class="chips">${[10, 15, 20, 30, 45, 60].map(n => `<button type="button" class="chip" data-a="snooze-min" data-v="${n}" aria-pressed="${F.min === n}">${n} min</button>`).join('')}</div>
+    ${v.regreso == null ? '<p class="resumen mal">Ya no cabe antes de tu salida. Quedará en "Si queda tiempo". Elige menos minutos si puedes.</p>' : `<p class="resumen">${esc(t.steps[i].name)}: a las ${ampm(v.regreso)}${v.tarde ? ', cuando termine tu descanso o lo que ya empezaste' : ''}</p>`}
+    ${m.length ? `<div><h3>Se recorren estas tareas</h3>${m.map(x => `<div class="fila" style="grid-template-columns:1fr auto"><span>${esc(x.name)}</span><span class="hora">${x.a == null ? 'Si queda tiempo' : ampm(x.a)}</span></div>`).join('')}</div>` : '<p class="dim">Las demás tareas no cambian de hora.</p>'}<button class="btn main full">Posponer</button>`; },
+    save: () => { posponer(id, i, F.min); toast('Listo, se acomodó tu día'); } });
+}

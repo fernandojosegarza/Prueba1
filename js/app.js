@@ -1,5 +1,5 @@
 // Núcleo: rutas con #, eventos, actualización periódica y arranque.
-const VERSION = '3.1.0';
+const VERSION = '3.2.0';
 const S = { tab: 'hoy', date: '', days: 7 }; // estado de pantalla
 let W = null;   // cuestionario en curso
 let F = null;   // formulario del panel inferior
@@ -54,6 +54,7 @@ const A = {
   remove() { if (!F.sure) { F.sure = true; return drawSheet(); } F.remove(); closeSheet(); render(); },
   'new-emp': () => empSheet(), 'edit-emp': d => empSheet(D.casa.team[d.id]), 'toggle-emp'() { F.emp.baja = F.emp.baja ? '' : hoyLocal(); drawSheet(); },
   close: () => closeSheet(), done: d => stepSheet('done', d.id, +d.i), skip: d => stepSheet('skip', d.id, +d.i),
+  snooze: d => hojaPosponer(d.id, +d.i), 'snooze-min'(d) { F.min = +d.v; drawSheet(); },
   start(d) { marcar(d.id, +d.i, 'start'); toast('Tiempo corriendo'); render(); }, undo(d) { marcar(d.id, +d.i, 'undo'); render(); },
   cancel(d) { D.casa.quitar[d.id] = { on: true, t: ahora() }; cambio(RUTA_CASA); toast('Se quitó de este día'); render(); },
   'ver-como'(d) { S.admin = D.yo; D.yo = { rol: 'empleada', id: d.id }; ir('hoy'); scrollTo(0, 0); }, regresar() { D.yo = S.admin; S.admin = null; ir('equipo'); },

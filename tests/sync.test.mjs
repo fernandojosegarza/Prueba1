@@ -70,3 +70,23 @@ test('pasar el perfil: tareas a la nueva, historial a la anterior', async () => 
   const c = telefono(gh.fetch), i = c.leerInvitacion(a.invitacion({ id, rol: 'empleada' })); c.D.enlace = i.enlace; c.D.yo = i.yo; await c.sincronizar(); assert.ok(simple(c, id).length);
   await l.sincronizar(); assert.equal(l.D.casa.team[L.id].baja, a.hoyLocal());
 });
+test('ropa húmeda: se pospone, se abre el hueco y el administrador lo ve', async () => {
+  const gh = github(), { a, l, L } = await casa(gh), hoy = l.hoyLocal(), hora = m => new Date(hoy + 'T00:00:00').getTime() + m * 6e4;
+  // una tarea de lavado garantizada para hoy
+  a.guardarActividad({ key: 'ropa', name: 'Lavar edredón', icon: 'washer', area: 'ropa', employeeId: L.id, freq: { type: 'once', date: hoy }, steps: [{ name: 'Meter', type: 'active', min: 10 }, { name: 'Lavadora', type: 'wait', min: 50, machine: 'lavadora' }, { name: 'Pasar', type: 'active', min: 5 }, { name: 'Secadora', type: 'wait', min: 60, machine: 'secadora' }, { name: 'Doblar', type: 'active', min: 20 }] });
+  await a.sincronizar(); await l.sincronizar();
+  const id = l.tareas(hoy).find(t => t.name === 'Lavar edredón').id;
+  assert.throws(() => l.posponer(id, 4, 30, hora(600)), /no se puede/);
+  l.marcar(id, 0, 'done', { realMin: 10 }, hora(490)); l.marcar(id, 2, 'done', { realMin: 5 }, hora(545));
+  l.posponer(id, 4, 30, hora(605)); l.posponer(id, 4, 20, hora(636));
+  await l.sincronizar(); await a.sincronizar();
+  assert.deepEqual(plano(a.tareas(hoy)), plano(l.tareas(hoy)), 'los dos ven el mismo horario');
+  const ts = a.tareas(hoy).filter(t => t.employeeId === L.id), t = ts.find(x => x.id === id), e = a.D.casa.team[L.id];
+  assert.ok(t.steps[4].start >= 656, 'regresa cuando se cumple la espera'); assert.equal(t.steps[3].espera.veces, 2); assert.equal(t.steps[3].espera.total, 50);
+  const b = ts.flatMap(x => x.steps.filter(s => s.type === 'active' && s.status === 'pending' && s.start != null)).sort((x, y) => x.start - y.start);
+  assert.ok(b.length > 1); for (let i = 1; i < b.length; i++) assert.ok(b[i].start >= b[i - 1].end, 'sin encimarse');
+  for (const s of b) { assert.ok(s.start >= 636 && s.end <= 960); for (const p of a.pausas(e)) assert.ok(s.end <= p.start || s.start >= p.end, 'respeta descansos'); }
+  assert.ok(a.reporte(hoy, hoy).comments.some(c => c.kind === 'snooze'));
+  l.marcar(id, 4, 'done', { realMin: 20 }, hora(680)); assert.equal(l.tareas(hoy).find(x => x.id === id).status, 'done');
+  l.marcar(id, 2, 'undo'); assert.ok(!l.tareas(hoy).find(x => x.id === id).steps[3].espera);
+});

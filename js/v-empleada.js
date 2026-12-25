@@ -6,7 +6,7 @@ function vistaEmpleada(fecha) {
   S.date = d.days.some(x => x.date === fecha) ? fecha : today;
   const day = d.days.find(x => x.date === S.date), list = entries(day.tasks), isToday = S.date === d.today;
   const done = list.filter(x => x.s.status === 'done').length, sk = list.filter(x => x.s.status === 'skipped').length;
-  const ready = x => { const w = x.t.steps[x.i - 1], p = x.t.steps[x.i - 2]; return !w || w.type !== 'wait' || !p?.doneAt || Date.now() >= Date.parse(p.doneAt) + w.min * 6e4; };
+  const ready = x => { const w = x.t.steps[x.i - 1], p = x.t.steps[x.i - 2]; return !w || w.type !== 'wait' || !p?.doneAt || Date.now() >= finEspera(w, p); };
   const open = list.filter(x => x.s.status === 'pending' && !x.locked), now = isToday ? open.find(x => x.s.startedAt) || open.find(x => x.i > 0 && ready(x)) || open.find(ready) || open[0] : null;
   const reloj = new Date(), min = reloj.getHours() * 60 + reloj.getMinutes(), enPausa = isToday && list.length ? pausas(yo).find(p => min >= p.start && min < p.end) : null;
   const main = list.filter(x => x.s.start != null && x !== now), extra = list.filter(x => x.s.start == null && x !== now), o = { edit: true, today: isToday };
